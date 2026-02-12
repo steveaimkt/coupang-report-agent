@@ -1,0 +1,9 @@
+credentials.json
+token.json
+config.json
+output/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+리포트 자료/
