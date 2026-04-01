@@ -61,6 +61,7 @@ def _base_layout(**overrides):
         margin=dict(l=50, r=30, t=45, b=40),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5,
                     font=dict(size=11)),
+        autosize=True,
     )
     base.update(overrides)
     return base
@@ -102,7 +103,7 @@ def create_ad_trend_chart(ad_data: dict) -> str:
     fig.update_yaxes(title_text="ROAS (%)", secondary_y=True)
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_sales_trend_chart(sales_data: dict) -> str:
@@ -142,7 +143,7 @@ def create_sales_trend_chart(sales_data: dict) -> str:
     fig.update_yaxes(title_text="전환율 (%)", secondary_y=True)
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_revenue_trend_chart(sales_data: dict) -> str:
@@ -168,7 +169,7 @@ def create_revenue_trend_chart(sales_data: dict) -> str:
     fig.update_yaxes(gridcolor="#f0f0f0")
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_product_chart(product_data: dict) -> str:
@@ -177,7 +178,7 @@ def create_product_chart(product_data: dict) -> str:
     if not products:
         products = product_data["상품별요약"][:10]
 
-    names = [p["상품명"][:18] + "..." if len(p["상품명"]) > 18 else p["상품명"] for p in products]
+    names = [p["상품명"] for p in products]
     revenues = [p["매출"] for p in products]
     orders = [p["주문"] for p in products]
 
@@ -202,7 +203,7 @@ def create_product_chart(product_data: dict) -> str:
     fig.update_yaxes(gridcolor="#f0f0f0", secondary_y=False)
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_funnel_chart(sales_data: dict) -> str:
@@ -229,7 +230,7 @@ def create_funnel_chart(sales_data: dict) -> str:
         margin=dict(l=100, r=30, t=45, b=30),
     ))
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_weekday_chart(ad_data: dict, sales_data: dict) -> str:
@@ -262,7 +263,7 @@ def create_weekday_chart(ad_data: dict, sales_data: dict) -> str:
     fig.update_yaxes(gridcolor="#f0f0f0", secondary_y=False)
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_ad_vs_sales_chart(cross_data: dict) -> str:
@@ -296,7 +297,7 @@ def create_ad_vs_sales_chart(cross_data: dict) -> str:
     fig.update_yaxes(gridcolor="#f0f0f0")
     fig.update_xaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_item_winner_chart(product_data: dict) -> str:
@@ -306,7 +307,7 @@ def create_item_winner_chart(product_data: dict) -> str:
         return ""
 
     items = iw_data[:10]
-    names = [d["상품명"][:18] + "..." if len(d["상품명"]) > 18 else d["상품명"] for d in items]
+    names = [d["상품명"] for d in items]
     rates = [d["아이템위너비율"] for d in items]
 
     colors = [C_SUCCESS if r >= 70 else C_ACCENT if r >= 40 else C_DANGER for r in rates]
@@ -329,7 +330,7 @@ def create_item_winner_chart(product_data: dict) -> str:
     fig.add_hline(y=70, line_dash="dash", line_color=C_SUCCESS, opacity=0.5,
                   annotation_text="목표 70%", annotation_position="top right")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_placement_chart(kw_data: dict) -> str:
@@ -353,7 +354,7 @@ def create_placement_chart(kw_data: dict) -> str:
     ))
     fig.update_yaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_keyword_chart(kw_data: dict) -> str:
@@ -378,7 +379,7 @@ def create_keyword_chart(kw_data: dict) -> str:
     ))
     fig.update_yaxes(gridcolor="#f0f0f0")
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 def create_campaign_chart(kw_data: dict) -> str:
@@ -408,7 +409,7 @@ def create_campaign_chart(kw_data: dict) -> str:
     fig.update_yaxes(gridcolor="#f0f0f0", secondary_y=False)
     fig.update_yaxes(title_text="ROAS (%)", secondary_y=True)
 
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"responsive": True})
 
 
 # ============================================================
@@ -418,13 +419,16 @@ def create_campaign_chart(kw_data: dict) -> str:
 def generate_html_report(data: dict) -> str:
     """분석 데이터를 기반으로 밝은 테마 HTML 리포트 생성"""
 
+    # 광고 데이터 사용 여부
+    ad_used = data["광고"].get("사용", False)
+
     # 차트 생성
-    ad_trend_chart = create_ad_trend_chart(data["광고"])
+    ad_trend_chart = create_ad_trend_chart(data["광고"]) if ad_used and data["광고"].get("일별") else ""
     sales_trend_chart = create_sales_trend_chart(data["판매"])
     revenue_trend_chart = create_revenue_trend_chart(data["판매"])
     product_chart = create_product_chart(data["제품"])
     funnel_chart = create_funnel_chart(data["판매"])
-    weekday_chart = create_weekday_chart(data["광고"], data["판매"])
+    weekday_chart = create_weekday_chart(data["광고"], data["판매"]) if ad_used and data["광고"].get("요일별") else ""
     ad_vs_sales_chart = create_ad_vs_sales_chart(data["교차분석"])
     item_winner_chart = create_item_winner_chart(data["제품"])
 
@@ -485,7 +489,7 @@ def generate_html_report(data: dict) -> str:
         product_rows += f"""
         <tr>
             <td class="text-center">{i + 1}</td>
-            <td class="product-name">{p["상품명"][:35]}{"..." if len(p["상품명"]) > 35 else ""}</td>
+            <td class="product-name">{p["상품명"]}</td>
             <td class="text-right">{fmt_number(p["방문자"])}</td>
             <td class="text-right">{fmt_number(p["조회"])}</td>
             <td class="text-right">{fmt_number(p["장바구니"])}</td>
@@ -502,7 +506,7 @@ def generate_html_report(data: dict) -> str:
         rate_class = "text-success" if rate >= 70 else ("text-warning" if rate >= 40 else "text-danger")
         iw_rows += f"""
         <tr>
-            <td class="product-name">{iw["상품명"][:35]}{"..." if len(iw["상품명"]) > 35 else ""}</td>
+            <td class="product-name">{iw["상품명"]}</td>
             <td class="text-right {rate_class}"><strong>{rate:.1f}%</strong></td>
             <td class="text-right">{fmt_money(int(iw["매출"]))}</td>
         </tr>"""
@@ -521,14 +525,29 @@ def generate_html_report(data: dict) -> str:
     # ---- 일자별 상세 테이블 ----
     daily_merged = data["교차분석"].get("일별통합", [])
     daily_detail_rows = ""
-    for d in daily_merged:
-        day_kr = WEEKDAY_KR.get(d.get("요일", ""), "")
-        daily_detail_rows += f"""
+    if ad_used and daily_merged:
+        for d in daily_merged:
+            day_kr = WEEKDAY_KR.get(d.get("요일", ""), "")
+            daily_detail_rows += f"""
         <tr>
             <td class="text-center">{d["날짜str"]} ({day_kr})</td>
             <td class="text-right">{fmt_money(int(d["광고비"]))}</td>
             <td class="text-right">{fmt_money(int(d["광고매출"]))}</td>
             <td class="text-right">{d["ROAS"]:.0f}%</td>
+            <td class="text-right">{fmt_number(int(d["방문자"]))}</td>
+            <td class="text-right">{fmt_number(int(d["조회"]))}</td>
+            <td class="text-right">{fmt_number(int(d["장바구니"]))}</td>
+            <td class="text-right">{fmt_number(int(d["주문"]))}</td>
+            <td class="text-right">{d["구매전환율"]:.2f}%</td>
+            <td class="text-right">{fmt_money(int(d["매출"]))}</td>
+        </tr>"""
+    else:
+        # 광고 없이 판매 일별 데이터만 사용
+        for d in sales["일별"]:
+            day_kr = WEEKDAY_KR.get(d.get("요일", ""), "")
+            daily_detail_rows += f"""
+        <tr>
+            <td class="text-center">{d["날짜str"]} ({day_kr})</td>
             <td class="text-right">{fmt_number(int(d["방문자"]))}</td>
             <td class="text-right">{fmt_number(int(d["조회"]))}</td>
             <td class="text-right">{fmt_number(int(d["장바구니"]))}</td>
@@ -565,13 +584,23 @@ def generate_html_report(data: dict) -> str:
 
     # ---- 주간별 성과 테이블 ----
     weekly_rows = ""
-    for w_ad, w_sales in zip(ad["주간별"], sales["주간별"]):
-        weekly_rows += f"""
+    if ad_used and ad["주간별"]:
+        for w_ad, w_sales in zip(ad["주간별"], sales["주간별"]):
+            weekly_rows += f"""
         <tr>
             <td class="text-center"><strong>{w_ad["주차"]}주차</strong></td>
             <td class="text-right">{fmt_money(int(w_ad["광고비"]))}</td>
             <td class="text-right">{fmt_money(int(w_ad["광고매출"]))}</td>
             <td class="text-right">{w_ad["ROAS"]}%</td>
+            <td class="text-right"><strong>{fmt_money(int(w_sales["매출"]))}</strong></td>
+            <td class="text-right">{fmt_number(w_sales["주문"])}</td>
+            <td class="text-right">{w_sales["전환율"]}%</td>
+        </tr>"""
+    else:
+        for w_sales in sales["주간별"]:
+            weekly_rows += f"""
+        <tr>
+            <td class="text-center"><strong>{w_sales["주차"]}주차</strong></td>
             <td class="text-right"><strong>{fmt_money(int(w_sales["매출"]))}</strong></td>
             <td class="text-right">{fmt_number(w_sales["주문"])}</td>
             <td class="text-right">{w_sales["전환율"]}%</td>
@@ -596,23 +625,372 @@ def generate_html_report(data: dict) -> str:
             return C_ACCENT
         return C_DANGER
 
+    # ---- 교차 분석 섹션 (광고 데이터 있을 때만) ----
+    cross_section_html = ""
+    if ad_used:
+        ad_vs_chart_div = f'<div class="chart-container">{ad_vs_sales_chart}</div>' if ad_vs_sales_chart else ""
+        cross_section_html = f"""
+        <!-- ===== 9. 광고-판매 교차 분석 ===== -->
+        <div class="section" id="cross">
+            <div class="section-title">
+                <span class="icon icon-orange">&#x1f50d;</span>
+                광고-판매 교차 분석
+            </div>
+
+            <div class="kpi-grid kpi-grid-3">
+                <div class="kpi-card">
+                    <div class="label">광고 매출</div>
+                    <div class="value">{fmt_money(cross["광고매출합계"])}</div>
+                    <div class="sub">광고를 통한 매출</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="label">셀러인사이트 매출</div>
+                    <div class="value">{fmt_money(cross["인사이트매출합계"])}</div>
+                    <div class="sub">전체 채널 매출</div>
+                </div>
+                <div class="kpi-card highlight">
+                    <div class="label">순이익 추정 (매출-광고비)</div>
+                    <div class="value">{fmt_money(cross["순이익추정"])}</div>
+                    <div class="sub">광고비 대비 매출 비율 {cross["광고비대비매출비율"]}%</div>
+                </div>
+            </div>
+
+            {ad_vs_chart_div}
+
+            <div class="sub-heading">광고비와 성과 지표 간 상관관계</div>
+            <div class="corr-grid">
+                <div class="corr-card">
+                    <div class="corr-label">광고비 &harr; 방문자</div>
+                    <div class="corr-value" style="color:{corr_color(cross["광고비_방문자_상관"])}">{cross["광고비_방문자_상관"]}</div>
+                    <div class="corr-desc">{interpret_corr(cross["광고비_방문자_상관"])}</div>
+                </div>
+                <div class="corr-card">
+                    <div class="corr-label">광고비 &harr; 주문</div>
+                    <div class="corr-value" style="color:{corr_color(cross["광고비_주문_상관"])}">{cross["광고비_주문_상관"]}</div>
+                    <div class="corr-desc">{interpret_corr(cross["광고비_주문_상관"])}</div>
+                </div>
+                <div class="corr-card">
+                    <div class="corr-label">광고비 &harr; 매출</div>
+                    <div class="corr-value" style="color:{corr_color(cross["광고비_매출_상관"])}">{cross["광고비_매출_상관"]}</div>
+                    <div class="corr-desc">{interpret_corr(cross["광고비_매출_상관"])}</div>
+                </div>
+            </div>
+        </div>
+        """
+
     # ---- 취소 현황 테이블 ----
     cancel_rows = ""
     for c in products.get("취소현황", []):
         cancel_rows += f"""
         <tr>
-            <td class="product-name">{c["상품명"][:30]}{"..." if len(c["상품명"]) > 30 else ""}</td>
+            <td class="product-name">{c["상품명"]}</td>
             <td>{c.get("옵션명", "-")}</td>
             <td class="text-right text-danger">{fmt_money(int(abs(c["총 취소 금액(원)"])))}</td>
             <td class="text-right text-danger">{int(abs(c["총 취소된 상품수"]))}개</td>
         </tr>"""
 
+    # ---- 제품 트렌드 섹션 ----
+    trend = data.get("제품트렌드", {})
+    trend_section_html = ""
+    if trend:
+        # 판매량 상위 5
+        top5_rows = ""
+        for p in trend.get("판매량상위5", []):
+            top5_rows += f'<tr><td class="product-name">{p["상품명"]}</td><td class="text-right">{fmt_number(p["판매량"])}</td><td class="text-right">{fmt_money(int(p["매출"]))}</td><td class="text-right">{p["전환율"]}%</td></tr>'
+
+        # 판매량 하위 5
+        bottom5_rows = ""
+        for p in trend.get("판매량하위5", []):
+            bottom5_rows += f'<tr><td class="product-name">{p["상품명"]}</td><td class="text-right">{fmt_number(p["판매량"])}</td><td class="text-right">{fmt_money(int(p["매출"]))}</td><td class="text-right">{p["전환율"]}%</td></tr>'
+
+        # 매출 급등
+        rising_rows = ""
+        for p in trend.get("매출급등", []):
+            rising_rows += (
+                f'<tr><td class="product-name">{p["상품명"]}</td>'
+                f'<td class="text-right">{fmt_money(p["최근7일매출"])}</td>'
+                f'<td class="text-right">{fmt_money(p["이전7일매출"])}</td>'
+                f'<td class="text-right text-success"><strong>+{p["변화율"]}%</strong></td></tr>'
+            )
+
+        # 매출 급락
+        falling_rows = ""
+        for p in trend.get("매출급락", []):
+            falling_rows += (
+                f'<tr><td class="product-name">{p["상품명"]}</td>'
+                f'<td class="text-right">{fmt_money(p["최근7일매출"])}</td>'
+                f'<td class="text-right">{fmt_money(p["이전7일매출"])}</td>'
+                f'<td class="text-right text-danger"><strong>{p["변화율"]}%</strong></td></tr>'
+            )
+
+        # 판매 추세 증가
+        inc_rows = ""
+        for p in trend.get("판매증가추세", []):
+            inc_rows += (
+                f'<tr><td class="product-name">{p["상품명"]}</td>'
+                f'<td class="text-right">{p["최근7일주문"]}건</td>'
+                f'<td class="text-right">{p["이전7일주문"]}건</td>'
+                f'<td class="text-right text-success"><strong>+{p["변화율"]}%</strong></td></tr>'
+            )
+
+        # 판매 추세 감소
+        dec_rows = ""
+        for p in trend.get("판매감소추세", []):
+            dec_rows += (
+                f'<tr><td class="product-name">{p["상품명"]}</td>'
+                f'<td class="text-right">{p["최근7일주문"]}건</td>'
+                f'<td class="text-right">{p["이전7일주문"]}건</td>'
+                f'<td class="text-right text-danger"><strong>{p["변화율"]}%</strong></td></tr>'
+            )
+
+        # 트렌드 서브 섹션 HTML (Python 3.9 f-string 제약 회피)
+        trend_rising_html = ""
+        if rising_rows:
+            trend_rising_html = (
+                f'<div class="sub-heading" style="color:{C_SUCCESS};">최근 7일 매출 급등 제품</div>'
+                f'<div class="table-wrapper"><table>'
+                f'<thead><tr><th>상품명</th><th class="text-right">최근 7일</th><th class="text-right">이전 7일(환산)</th><th class="text-right">변화율</th></tr></thead>'
+                f'<tbody>{rising_rows}</tbody></table></div>'
+            )
+        trend_falling_html = ""
+        if falling_rows:
+            trend_falling_html = (
+                f'<div class="sub-heading" style="color:{C_DANGER};">최근 7일 매출 급락 제품</div>'
+                f'<div class="table-wrapper"><table>'
+                f'<thead><tr><th>상품명</th><th class="text-right">최근 7일</th><th class="text-right">이전 7일(환산)</th><th class="text-right">변화율</th></tr></thead>'
+                f'<tbody>{falling_rows}</tbody></table></div>'
+            )
+        trend_inc_html = ""
+        if inc_rows:
+            trend_inc_html = (
+                f'<div class="sub-heading" style="color:{C_SUCCESS};">판매 증가 추세 제품 (주문 +30% 이상)</div>'
+                f'<div class="table-wrapper"><table>'
+                f'<thead><tr><th>상품명</th><th class="text-right">최근 7일</th><th class="text-right">이전 7일(환산)</th><th class="text-right">변화율</th></tr></thead>'
+                f'<tbody>{inc_rows}</tbody></table></div>'
+            )
+        trend_dec_html = ""
+        if dec_rows:
+            trend_dec_html = (
+                f'<div class="sub-heading" style="color:{C_DANGER};">판매 감소 추세 제품 (주문 -30% 이상)</div>'
+                f'<div class="table-wrapper"><table>'
+                f'<thead><tr><th>상품명</th><th class="text-right">최근 7일</th><th class="text-right">이전 7일(환산)</th><th class="text-right">변화율</th></tr></thead>'
+                f'<tbody>{dec_rows}</tbody></table></div>'
+            )
+
     # ---- ROAS 상태 ----
-    roas_status = "good" if ad["ROAS"] >= 300 else ("warning" if ad["ROAS"] >= 200 else "danger")
+    roas_status = ("good" if ad["ROAS"] >= 300 else ("warning" if ad["ROAS"] >= 200 else "danger")) if ad_used else ""
     cvr_status = "good" if sales["평균전환율"] >= 2 else ("warning" if sales["평균전환율"] >= 1 else "danger")
+
+    # ---- 월간 예상치 ----
+    fc = data.get("예상", {})
+    forecast_roas_status = ""
+    if fc.get("예상ROAS"):
+        forecast_roas_status = "good" if fc["예상ROAS"] >= 300 else ("warning" if fc["예상ROAS"] >= 200 else "danger")
+
+    # 광고 예상치 카드 HTML (Python 3.9 f-string 제약 회피)
+    fc_ad_html = ""
+    if ad_used:
+        fc_ad_cost = fmt_money(fc.get("예상광고비", 0))
+        fc_ad_avg = fmt_money(ad["일평균광고비"])
+        fc_ad_roas = fc.get("예상ROAS", 0)
+        fc_ad_rev = fmt_money(fc.get("예상광고매출", 0))
+        fc_ad_html = (
+            f'<div class="kpi-card" style="border-left:3px solid {C_ACCENT};">'
+            f'<div class="label">예상 광고비</div>'
+            f'<div class="value">{fc_ad_cost}</div>'
+            f'<div class="sub">일평균 {fc_ad_avg} 유지 시</div>'
+            f'</div>'
+            f'<div class="kpi-card {forecast_roas_status}" style="border-left:3px solid {C_SUCCESS};">'
+            f'<div class="label">예상 ROAS</div>'
+            f'<div class="value">{fc_ad_roas}%</div>'
+            f'<div class="sub">예상 광고매출 {fc_ad_rev}</div>'
+            f'</div>'
+        )
+
+    # ---- 목표 달성 분석 섹션 ----
+    tgt = data.get("목표")
+    target_section_html = ""
+    if tgt:
+        tgt_money = fmt_money(tgt["목표매출"])
+        tgt_current = fmt_money(tgt["현재매출"])
+        tgt_remain = fmt_money(tgt["잔여매출"])
+        tgt_daily = fmt_money(tgt["목표일매출"])
+        tgt_recent_avg = fmt_money(tgt["최근3일평균"])
+        tgt_pct = tgt["달성률"]
+        # 달성률에 따른 색상
+        pct_color = C_SUCCESS if tgt_pct >= 80 else (C_ACCENT if tgt_pct >= 60 else C_DANGER)
+        # 프로그레스 바 너비
+        bar_width = min(tgt_pct, 100)
+
+        # 최근 3일 행
+        recent_rows = ""
+        for d in tgt["최근3일매출"]:
+            recent_rows += f'<tr><td class="text-center">{d["날짜"]}</td><td class="text-right">{fmt_money(d["매출"])}</td></tr>'
+
+        # 광고 전략 블록
+        ad_strategy_html = ""
+        ad_strat = tgt.get("광고전략")
+        if ad_strat:
+            cur_ad = fmt_money(ad_strat["현재일평균광고비"])
+            rec_ad = fmt_money(ad_strat["권장일광고비"])
+            growth = ad_strat["매출증가필요율"]
+            ad_strategy_html = (
+                f'<div style="margin-top:16px; padding:16px 20px; background:rgba(108,92,231,0.04); border-radius:10px; border-left:3px solid {C_PRIMARY};">'
+                f'<div style="font-size:14px; font-weight:700; color:{C_TEXT}; margin-bottom:10px;">광고 노출 증대 & 효율 전략</div>'
+                f'<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">'
+                f'<div style="font-size:12px; color:{C_TEXT_SECONDARY};">현재 일평균 광고비<br><strong style="font-size:16px; color:{C_TEXT};">{cur_ad}</strong></div>'
+                f'<div style="font-size:12px; color:{C_TEXT_SECONDARY};">목표 달성 권장 광고비<br><strong style="font-size:16px; color:{C_PRIMARY};">{rec_ad}</strong></div>'
+                f'</div>'
+                f'<ul style="margin:12px 0 0; padding-left:18px; font-size:12px; color:{C_TEXT_SECONDARY}; line-height:1.8;">'
+                f'<li>일매출 <strong>{growth}%</strong> 증가 필요 → 광고 노출량 확대로 트래픽 확보</li>'
+                f'<li>현재 ROAS {ad_strat["현재ROAS"]}% 유지하며 광고비 증액 → 매출 연동 성장</li>'
+                f'<li>고효율 키워드/캠페인에 예산 집중, 저효율 캠페인 정리</li>'
+                f'<li>노출 지면 다각화 (검색 + 카테고리 + 외부채널) 병행</li>'
+                f'</ul>'
+                f'</div>'
+            )
+
+        target_section_html = f'''
+            <div style="margin-top:20px; padding:20px 24px; background:{C_CARD}; border-radius:12px; border:1px solid {C_BORDER};">
+                <div style="font-size:14px; font-weight:700; color:{C_TEXT}; margin-bottom:14px;">
+                    &#x1f3af; 목표 매출 달성 분석
+                </div>
+                <div style="display:flex; align-items:center; gap:16px; margin-bottom:14px;">
+                    <div style="flex:1;">
+                        <div style="background:{C_BG}; border-radius:8px; height:24px; overflow:hidden;">
+                            <div style="background:linear-gradient(90deg, {C_PRIMARY}, {C_PRIMARY_LIGHT}); height:100%; width:{bar_width}%; border-radius:8px; transition:width 0.5s;"></div>
+                        </div>
+                    </div>
+                    <div style="font-size:20px; font-weight:800; color:{pct_color}; white-space:nowrap;">{tgt_pct}%</div>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi-card" style="border-left:3px solid {C_PRIMARY};">
+                        <div class="label">목표 매출</div>
+                        <div class="value" style="color:{C_PRIMARY};">{tgt_money}</div>
+                        <div class="sub">당월 목표</div>
+                    </div>
+                    <div class="kpi-card" style="border-left:3px solid {C_SUCCESS};">
+                        <div class="label">현재 달성</div>
+                        <div class="value">{tgt_current}</div>
+                        <div class="sub">{data["일수"]}일 기준</div>
+                    </div>
+                    <div class="kpi-card" style="border-left:3px solid {C_ACCENT};">
+                        <div class="label">잔여 필요</div>
+                        <div class="value" style="color:{C_ACCENT};">{tgt_remain}</div>
+                        <div class="sub">남은 {tgt["잔여일수"]}일</div>
+                    </div>
+                    <div class="kpi-card" style="border-left:3px solid {C_DANGER};">
+                        <div class="label">목표 일매출</div>
+                        <div class="value" style="color:{C_DANGER};">{tgt_daily}</div>
+                        <div class="sub">최근3일 평균의 {tgt["목표대비최근비율"]}%</div>
+                    </div>
+                </div>
+                <div style="margin-top:14px;">
+                    <div style="font-size:12px; font-weight:600; color:{C_TEXT_SECONDARY}; margin-bottom:6px;">최근 3일 매출 추이</div>
+                    <table style="width:auto; min-width:200px;">
+                        <thead><tr><th>날짜</th><th class="text-right">매출</th></tr></thead>
+                        <tbody>{recent_rows}
+                            <tr style="font-weight:700; border-top:2px solid {C_BORDER};"><td class="text-center">평균</td><td class="text-right">{tgt_recent_avg}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                {ad_strategy_html}
+            </div>'''
 
     # ---- 아이템위너 섹션 ----
     avg_iw = products.get("평균아이템위너비율", 0)
+
+    # ---- 광고 운영 분석 & 전략 섹션 (키워드 데이터 기반) ----
+    ad_ops = data.get("광고운영", {})
+    ad_ops_section_html = ""
+    if ad_ops.get("사용"):
+        target = ad_ops["목표"]
+        roas_total_color = C_SUCCESS if ad_ops["ROAS_전체매출"] >= 300 else (C_ACCENT if ad_ops["ROAS_전체매출"] >= 200 else C_DANGER)
+
+        op_insight_items = ""
+        for item in ad_ops.get("인사이트", []):
+            op_insight_items += f'<li style="margin-bottom:6px;">{item}</li>'
+
+        direction_items = ""
+        for item in ad_ops.get("운영방향", []):
+            direction_items += f'<li style="margin-bottom:6px;">{item}</li>'
+
+        checkpoint_items = ""
+        for item in ad_ops.get("체크포인트", []):
+            checkpoint_items += f"""
+            <div style="display:flex; align-items:center; padding:8px 12px; background:#F8F9FA; border-radius:8px; margin-bottom:6px;">
+                <span style="color:{C_SUCCESS}; margin-right:8px; font-size:16px;">&#x2610;</span>
+                <span>{item}</span>
+            </div>"""
+
+        ad_ops_section_html = f"""
+        <!-- ===== 광고 운영 분석 & 전략 ===== -->
+        <div class="section" id="ad-ops">
+            <div class="section-title">
+                <span class="icon icon-orange">&#x1f4ca;</span>
+                광고 운영 분석 & {data["다음월"]} 전략
+            </div>
+
+            <!-- 광고 운영 요약 테이블 -->
+            <div class="sub-heading">광고 운영 요약</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>구분</th>
+                            <th class="text-right">주요 내용</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>총 광고비</td><td class="text-right"><strong>{fmt_money(ad_ops["총광고비"])}</strong></td></tr>
+                        <tr><td>광고 전환 매출</td><td class="text-right"><strong>{fmt_money(ad_ops["광고전환매출"])}</strong></td></tr>
+                        <tr><td>전체 매출</td><td class="text-right"><strong style="color:{C_PRIMARY}">{fmt_money(ad_ops["전체매출"])}</strong></td></tr>
+                        <tr><td>ROAS (전체 매출 기준)</td><td class="text-right"><strong style="color:{roas_total_color}">{ad_ops["ROAS_전체매출"]}%</strong></td></tr>
+                        <tr><td>노출수 / 클릭수</td><td class="text-right">{ad_ops["노출수"]:,}회 / {ad_ops["클릭수"]:,}회</td></tr>
+                        <tr><td>클릭률 (CTR)</td><td class="text-right">{ad_ops["CTR"]}%</td></tr>
+                        <tr><td>전환율 (CVR)</td><td class="text-right">{ad_ops["CVR"]}%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 운영 인사이트 -->
+            <div class="sub-heading" style="margin-top:24px;">{data["월"]} 운영 인사이트</div>
+            <div style="padding:16px 20px; background:#F0F9FF; border-radius:10px; border-left:4px solid {C_PRIMARY};">
+                <ul style="margin:0; padding-left:20px; color:{C_TEXT};">
+                    {op_insight_items}
+                </ul>
+            </div>
+
+            <!-- 이번 달 목표 -->
+            <div class="sub-heading" style="margin-top:24px;">{data["다음월"]} 목표</div>
+            <div class="kpi-grid kpi-grid-3">
+                <div class="kpi-card">
+                    <div class="label">월 광고비 목표</div>
+                    <div class="value">{target["월광고비범위"]}</div>
+                </div>
+                <div class="kpi-card highlight">
+                    <div class="label">월 매출 목표</div>
+                    <div class="value">{target["월매출범위"]}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="label">목표 ROAS (전체 매출 기준)</div>
+                    <div class="value">{target["목표ROAS"]}%</div>
+                </div>
+            </div>
+
+            <!-- 목표 달성 운영 방향 -->
+            <div class="sub-heading" style="margin-top:24px;">목표 달성을 위한 광고 운영 방향</div>
+            <div style="padding:16px 20px; background:#FEF9E7; border-radius:10px; border-left:4px solid #F39C12;">
+                <ul style="margin:0; padding-left:20px; color:{C_TEXT};">
+                    {direction_items}
+                </ul>
+            </div>
+
+            <!-- 실행 체크포인트 -->
+            <div class="sub-heading" style="margin-top:24px;">실무 실행 체크포인트</div>
+            {checkpoint_items}
+        </div>
+        """
 
     # ---- 키워드/지면 분석 섹션 (조건부) ----
     keyword_section_html = ""
@@ -886,12 +1264,15 @@ def generate_html_report(data: dict) -> str:
             margin-bottom: 24px;
             display: flex;
             gap: 8px;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            align-items: center;
             box-shadow: 0 1px 3px rgba(0,0,0,0.06);
             border: 1px solid {C_BORDER};
             position: sticky;
             top: 0;
             z-index: 100;
+            -webkit-overflow-scrolling: touch;
         }}
 
         .nav-bar a {{
@@ -902,6 +1283,8 @@ def generate_html_report(data: dict) -> str:
             padding: 6px 14px;
             border-radius: 8px;
             transition: all 0.2s;
+            white-space: nowrap;
+            flex-shrink: 0;
         }}
 
         .nav-bar a:hover {{
@@ -917,6 +1300,7 @@ def generate_html_report(data: dict) -> str:
             margin-bottom: 20px;
             border: 1px solid {C_BORDER};
             box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            overflow-x: auto;
         }}
 
         .section-title {{
@@ -929,6 +1313,7 @@ def generate_html_report(data: dict) -> str:
             display: flex;
             align-items: center;
             gap: 10px;
+            white-space: nowrap;
         }}
 
         .section-title .icon {{
@@ -974,6 +1359,7 @@ def generate_html_report(data: dict) -> str:
             color: {C_TEXT_SECONDARY};
             font-weight: 500;
             margin-bottom: 6px;
+            white-space: nowrap;
         }}
 
         .kpi-card .value {{
@@ -981,12 +1367,14 @@ def generate_html_report(data: dict) -> str:
             font-weight: 800;
             color: {C_TEXT};
             line-height: 1.2;
+            white-space: nowrap;
         }}
 
         .kpi-card .sub {{
             font-size: 11px;
             color: {C_TEXT_SECONDARY};
             margin-top: 4px;
+            white-space: nowrap;
         }}
 
         .kpi-card.highlight {{
@@ -1049,6 +1437,7 @@ def generate_html_report(data: dict) -> str:
             font-size: 13px;
             border-bottom: 1px solid {C_BORDER};
             color: {C_TEXT};
+            white-space: nowrap;
         }}
 
         tbody tr:hover {{
@@ -1072,17 +1461,15 @@ def generate_html_report(data: dict) -> str:
         .text-primary {{ color: {C_PRIMARY}; }}
 
         .product-name {{
-            max-width: 280px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
             font-weight: 500;
+            white-space: normal;
+            word-break: break-word;
         }}
 
         /* ===== Insight Cards ===== */
         .insight-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 14px;
         }}
 
@@ -1162,7 +1549,7 @@ def generate_html_report(data: dict) -> str:
         /* ===== Improvement Cards ===== */
         .improvements-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 14px;
         }}
 
@@ -1191,6 +1578,7 @@ def generate_html_report(data: dict) -> str:
             font-size: 11px;
             font-weight: 700;
             color: white;
+            white-space: nowrap;
         }}
 
         .improvement-status {{
@@ -1242,18 +1630,24 @@ def generate_html_report(data: dict) -> str:
             color: {C_TEXT_SECONDARY};
             font-weight: 500;
             margin-bottom: 8px;
+            white-space: nowrap;
         }}
 
         .corr-value {{
             font-size: 32px;
             font-weight: 800;
+            white-space: nowrap;
         }}
 
         .corr-desc {{
             font-size: 11px;
             color: {C_TEXT_SECONDARY};
             margin-top: 4px;
+            white-space: nowrap;
         }}
+
+        .kpi-grid-3 {{ grid-template-columns: repeat(3, 1fr); }}
+        .kpi-grid-2 {{ grid-template-columns: repeat(2, 1fr); }}
 
         /* ===== Chart ===== */
         .chart-container {{
@@ -1281,10 +1675,10 @@ def generate_html_report(data: dict) -> str:
             font-size: 12px;
         }}
 
-        /* ===== Responsive ===== */
+        /* ===== Responsive: Tablet ===== */
         @media (max-width: 768px) {{
             .container {{ padding: 12px; }}
-            .section {{ padding: 20px; }}
+            .section {{ padding: 20px 16px; }}
             .chart-row, .two-col {{ grid-template-columns: 1fr; }}
             .kpi-grid {{ grid-template-columns: repeat(2, 1fr); }}
             .improvements-grid, .insight-grid {{ grid-template-columns: 1fr; }}
@@ -1292,25 +1686,174 @@ def generate_html_report(data: dict) -> str:
             .nav-bar {{ display: none; }}
             .report-header {{ padding: 32px 20px; }}
             .report-header h1 {{ font-size: 24px; }}
+            .stats-bar {{ grid-template-columns: repeat(3, 1fr); }}
+            .stats-bar .stat-item {{ padding: 12px 8px; }}
+            .stats-bar .stat-value {{ font-size: 15px; }}
+            .kpi-grid-3 {{ grid-template-columns: repeat(2, 1fr); }}
+            .section-title {{ font-size: 16px; white-space: normal; }}
+            .sub-heading {{ white-space: normal; }}
+        }}
+
+        /* ===== Responsive: Mobile ===== */
+        @media (max-width: 480px) {{
+            .container {{ padding: 8px; }}
+            .section {{ padding: 16px 12px; border-radius: 10px; }}
+            .report-header {{ padding: 24px 16px; border-radius: 12px; margin-bottom: 16px; }}
+            .report-header h1 {{ font-size: 20px; }}
+            .report-header .subtitle {{ font-size: 13px; }}
+            .report-header .period {{ font-size: 11px; }}
+
+            /* KPI 카드: 2열, 값 크기 축소 (인라인 스타일 오버라이드) */
+            .kpi-grid {{ grid-template-columns: repeat(2, 1fr) !important; gap: 8px; margin-bottom: 16px; }}
+            .kpi-grid-3 {{ grid-template-columns: repeat(2, 1fr); }}
+            .kpi-grid-2 {{ grid-template-columns: repeat(2, 1fr); }}
+            .two-col {{ grid-template-columns: 1fr; }}
+            .kpi-card {{ padding: 14px 10px; border-radius: 10px; }}
+            .kpi-card .value {{ font-size: 18px; white-space: normal; word-break: break-all; }}
+            .kpi-card .label {{ font-size: 11px; }}
+            .kpi-card .sub {{ font-size: 10px; white-space: normal; }}
+
+            /* stats-bar 세로 2열 */
+            .stats-bar {{ grid-template-columns: repeat(2, 1fr); gap: 0; }}
+            .stats-bar .stat-item {{ padding: 10px 8px; border-right: none; border-bottom: 1px solid {C_BORDER}; }}
+            .stats-bar .stat-value {{ font-size: 14px; }}
+            .stats-bar .stat-label {{ font-size: 10px; }}
+
+            /* 섹션 타이틀 */
+            .section-title {{ font-size: 15px; white-space: normal; gap: 6px; margin-bottom: 14px; }}
+            .section-title .icon {{ width: 28px; height: 28px; font-size: 15px; }}
+            .sub-heading {{ font-size: 13px; white-space: normal; }}
+
+            /* 인사이트/개선사항 카드 */
+            .insight-card {{ padding: 14px; }}
+            .insight-title {{ font-size: 13px; }}
+            .insight-desc {{ font-size: 12px; }}
+            .improvement-card {{ padding: 14px; }}
+
+            /* 체크리스트 세로 배치 */
+            .check-item {{ flex-direction: column; gap: 8px; padding: 12px 14px; }}
+            .check-badge {{ align-self: flex-start; }}
+
+            /* 상관관계 카드 */
+            .corr-grid {{ grid-template-columns: 1fr; gap: 8px; }}
+            .corr-value {{ font-size: 24px; }}
+
+            /* 테이블 */
+            table {{ font-size: 11px; }}
+            th {{ padding: 8px 6px; font-size: 11px; }}
+            td {{ padding: 8px 6px; font-size: 11px; }}
+            .product-name {{ max-width: 140px; }}
+
+            /* 차트 */
+            .chart-container {{ margin: 8px -12px; }}
+
+            /* 일자별 테이블 */
+            .daily-table-wrap {{ max-height: 400px; }}
         }}
 
         /* ===== Print ===== */
         @media print {{
             body {{ background: white; }}
             .nav-bar {{ display: none; }}
-            .section {{ break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }}
-            .report-header {{ box-shadow: none; }}
+            .stats-bar {{ display: none; }}
+            .report-header {{ box-shadow: none; break-after: avoid; }}
+
+            .section {{
+                box-shadow: none;
+                border: 1px solid #ddd;
+                break-inside: auto;
+                page-break-inside: auto;
+            }}
+
+            .section-title {{
+                break-after: avoid;
+                page-break-after: avoid;
+            }}
+
+            .sub-heading {{
+                break-after: avoid;
+                page-break-after: avoid;
+            }}
+
+            .kpi-grid {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .kpi-card {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .insight-card {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .check-item {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .improvement-card {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .corr-grid {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .chart-container {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .chart-row {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .table-wrapper {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            .daily-table-wrap {{
+                max-height: none;
+                overflow: visible;
+            }}
+
+            table {{
+                break-inside: auto;
+                page-break-inside: auto;
+            }}
+
+            tr {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
+
+            thead {{
+                display: table-header-group;
+            }}
+
+            .two-col {{
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }}
         }}
 
         /* ===== Summary Stats Bar ===== */
         .stats-bar {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
             gap: 0;
             background: {C_CARD};
             border-radius: 12px;
             border: 1px solid {C_BORDER};
-            overflow: hidden;
+            overflow-x: auto;
             margin-bottom: 20px;
         }}
 
@@ -1328,6 +1871,7 @@ def generate_html_report(data: dict) -> str:
             font-size: 11px;
             color: {C_TEXT_SECONDARY};
             font-weight: 500;
+            white-space: nowrap;
         }}
 
         .stats-bar .stat-value {{
@@ -1335,6 +1879,7 @@ def generate_html_report(data: dict) -> str:
             font-weight: 800;
             color: {C_TEXT};
             margin-top: 2px;
+            white-space: nowrap;
         }}
 
         /* ===== Sub heading ===== */
@@ -1346,6 +1891,7 @@ def generate_html_report(data: dict) -> str:
             display: flex;
             align-items: center;
             gap: 8px;
+            white-space: nowrap;
         }}
 
         .sub-heading::before {{
@@ -1385,18 +1931,20 @@ def generate_html_report(data: dict) -> str:
 
         <!-- ===== Navigation ===== -->
         <div class="nav-bar" id="nav">
+            <a href="#summary">종합 요약</a>
             <a href="#insights">핵심 인사이트</a>
             <a href="#checks">필수 확인</a>
-            <a href="#summary">종합 요약</a>
-            <a href="#ad">광고 분석</a>
-            <a href="#keyword">키워드/지면</a>
-            <a href="#sales">판매 분석</a>
-            <a href="#daily">일자별 분석</a>
-            <a href="#products">제품 분석</a>
-            <a href="#weekly">주간/요일 분석</a>
-            <a href="#cross">교차 분석</a>
+            {"<a href='#ad-ops'>광고 운영 전략</a>" if ad_ops.get('사용') else ""}
             <a href="#improve">개선사항</a>
             <a href="#plan">운영 플랜</a>
+            <span style="color:{C_BORDER}; padding:0 4px;">|</span>
+            {"<a href='#ad'>광고 분석</a>" if ad_used else ""}
+            {"<a href='#keyword'>키워드/지면</a>" if kw_data else ""}
+            <a href="#sales">판매 분석</a>
+            <a href="#products">제품 분석</a>
+            <a href="#weekly">주간/요일</a>
+            {"<a href='#cross'>교차 분석</a>" if ad_used else ""}
+            <a href="#daily">일자별 상세</a>
         </div>
 
         <!-- ===== Quick Stats Bar ===== -->
@@ -1405,14 +1953,14 @@ def generate_html_report(data: dict) -> str:
                 <div class="stat-label">총 매출</div>
                 <div class="stat-value" style="color:{C_PRIMARY}">{fmt_money(sales["총매출"])}</div>
             </div>
-            <div class="stat-item">
+            {"" if not ad_used else f'''<div class="stat-item">
                 <div class="stat-label">총 광고비</div>
                 <div class="stat-value">{fmt_money(ad["총광고비"])}</div>
             </div>
             <div class="stat-item">
                 <div class="stat-label">ROAS</div>
                 <div class="stat-value" style="color:{C_SUCCESS if ad["ROAS"] >= 300 else C_ACCENT if ad["ROAS"] >= 200 else C_DANGER}">{ad["ROAS"]}%</div>
-            </div>
+            </div>'''}
             <div class="stat-item">
                 <div class="stat-label">총 주문</div>
                 <div class="stat-value">{fmt_number(sales["총주문"])}건</div>
@@ -1422,46 +1970,24 @@ def generate_html_report(data: dict) -> str:
                 <div class="stat-value">{sales["평균전환율"]}%</div>
             </div>
             <div class="stat-item">
-                <div class="stat-label">순이익 추정</div>
-                <div class="stat-value" style="color:{C_SUCCESS if cross["순이익추정"] > 0 else C_DANGER}">{fmt_money(cross["순이익추정"])}</div>
+                <div class="stat-label">총 방문자</div>
+                <div class="stat-value">{fmt_number(sales["총방문자"])}명</div>
             </div>
         </div>
 
-        <!-- ===== 1. Key Insights ===== -->
-        <div class="section" id="insights">
-            <div class="section-title">
-                <span class="icon icon-purple">&#x1f4a1;</span>
-                {data["월"]} 핵심 인사이트
-            </div>
-            <div class="insight-grid">
-                {insight_cards_html}
-            </div>
-        </div>
-
-        <!-- ===== 2. Must Checks ===== -->
-        <div class="section" id="checks">
-            <div class="section-title">
-                <span class="icon icon-red">&#x2705;</span>
-                이번 달 필수 확인사항
-            </div>
-            <div class="check-list">
-                {check_rows_html}
-            </div>
-        </div>
-
-        <!-- ===== 3. Executive Summary ===== -->
+        <!-- ===== 1. Executive Summary ===== -->
         <div class="section" id="summary">
             <div class="section-title">
                 <span class="icon icon-purple">&#x1f4ca;</span>
                 종합 요약 (Executive Summary)
             </div>
-            <div class="kpi-grid">
+            <div class="kpi-grid" style="grid-template-columns: repeat({6 if ad_used else 3}, 1fr);">
                 <div class="kpi-card highlight">
                     <div class="label">총 매출</div>
                     <div class="value">{fmt_money(sales["총매출"])}</div>
                     <div class="sub">일평균 {fmt_money(sales["일평균매출"])}</div>
                 </div>
-                <div class="kpi-card">
+                {"" if not ad_used else f'''<div class="kpi-card">
                     <div class="label">총 광고비</div>
                     <div class="value">{fmt_money(ad["총광고비"])}</div>
                     <div class="sub">일평균 {fmt_money(ad["일평균광고비"])}</div>
@@ -1469,8 +1995,8 @@ def generate_html_report(data: dict) -> str:
                 <div class="kpi-card {roas_status}">
                     <div class="label">ROAS</div>
                     <div class="value">{ad["ROAS"]}%</div>
-                    <div class="sub">광고매출 {fmt_money(ad["총광고매출"])}</div>
-                </div>
+                    <div class="sub">전체매출 / 광고비 기준</div>
+                </div>'''}
                 <div class="kpi-card">
                     <div class="label">총 주문</div>
                     <div class="value">{fmt_number(sales["총주문"])}건</div>
@@ -1487,9 +2013,95 @@ def generate_html_report(data: dict) -> str:
                     <div class="sub">총 판매량 {fmt_number(sales["총판매량"])}개</div>
                 </div>
             </div>
+
+            <!-- 당월 예상 -->
+            <div style="margin-top:20px;">
+                <div style="font-size:14px; font-weight:700; color:{C_TEXT_SECONDARY}; margin-bottom:10px; padding-left:2px;">
+                    &#x1f4c5; {data["월"]} 예상 실적 <span style="font-weight:400; font-size:12px; color:{C_TEXT_SECONDARY};">({fc.get("데이터일수", 0)}일 데이터 기준 → {fc.get("해당월일수", 28)}일 환산)</span>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi-card" style="border-left:3px solid {C_PRIMARY};">
+                        <div class="label">예상 매출</div>
+                        <div class="value">{fmt_money(fc.get("예상매출", 0))}</div>
+                        <div class="sub">잔여 {fc.get("잔여일수", 0)}일 추가 예상</div>
+                    </div>
+                    {fc_ad_html}
+                    <div class="kpi-card" style="border-left:3px solid {C_INFO};">
+                        <div class="label">예상 주문</div>
+                        <div class="value">{fmt_number(fc.get("예상주문", 0))}건</div>
+                        <div class="sub">예상 방문자 {fmt_number(fc.get("예상방문자", 0))}명</div>
+                    </div>
+                </div>
+            </div>
+            {target_section_html}
         </div>
 
-        <!-- ===== 4. 광고 성과 분석 ===== -->
+        <!-- ===== 2. Key Insights ===== -->
+        <div class="section" id="insights">
+            <div class="section-title">
+                <span class="icon icon-purple">&#x1f4a1;</span>
+                {data["월"]} 핵심 인사이트
+            </div>
+            <div class="insight-grid">
+                {insight_cards_html}
+            </div>
+        </div>
+
+        <!-- ===== 3. Must Checks ===== -->
+        <div class="section" id="checks">
+            <div class="section-title">
+                <span class="icon icon-red">&#x2705;</span>
+                이번 달 필수 확인사항
+            </div>
+            <div class="check-list">
+                {check_rows_html}
+            </div>
+        </div>
+
+        {ad_ops_section_html}
+
+        <!-- ===== 개선사항 ===== -->
+        <div class="section" id="improve">
+            <div class="section-title">
+                <span class="icon icon-orange">&#x1f4a1;</span>
+                {data["다음월"]} 개선사항
+            </div>
+            <div class="improvements-grid">
+                {improvement_cards}
+            </div>
+        </div>
+
+        <!-- ===== 운영 플랜 ===== -->
+        <div class="section" id="plan">
+            <div class="section-title">
+                <span class="icon icon-green">&#x1f680;</span>
+                {data["다음월"]} 운영 플랜
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>영역</th>
+                            <th>목표</th>
+                            <th>세부 계획</th>
+                            <th>KPI</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {plan_rows}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== 상세 분석 구분선 ===== -->
+        <div style="text-align:center; margin:32px 0 24px; position:relative;">
+            <hr style="border:none; border-top:1px solid {C_BORDER}; margin:0;">
+            <span style="background:{C_BG}; padding:0 16px; font-size:13px; font-weight:600; color:{C_TEXT_SECONDARY}; position:relative; top:-10px;">상세 분석 데이터</span>
+        </div>
+
+        {"" if not ad_used else f'''
+        <!-- ===== 광고 성과 분석 ===== -->
         <div class="section" id="ad">
             <div class="section-title">
                 <span class="icon icon-orange">&#x1f4b0;</span>
@@ -1510,7 +2122,7 @@ def generate_html_report(data: dict) -> str:
                 <div class="kpi-card {roas_status}">
                     <div class="label">ROAS</div>
                     <div class="value">{ad["ROAS"]}%</div>
-                    <div class="sub">{"양호" if ad["ROAS"] >= 300 else "보통" if ad["ROAS"] >= 200 else "개선 필요"}</div>
+                    <div class="sub">전체매출 / 광고비 기준</div>
                 </div>
                 <div class="kpi-card">
                     <div class="label">광고비 최대일</div>
@@ -1533,10 +2145,11 @@ def generate_html_report(data: dict) -> str:
                 {ad_trend_chart}
             </div>
         </div>
+        '''}
 
         {keyword_section_html}
 
-        <!-- ===== 5. 판매 성과 분석 ===== -->
+        <!-- ===== 판매 성과 분석 ===== -->
         <div class="section" id="sales">
             <div class="section-title">
                 <span class="icon icon-green">&#x1f6d2;</span>
@@ -1590,39 +2203,7 @@ def generate_html_report(data: dict) -> str:
             </div>
         </div>
 
-        <!-- ===== 6. 일자별 상세 분석 ===== -->
-        <div class="section" id="daily">
-            <div class="section-title">
-                <span class="icon icon-blue">&#x1f4c5;</span>
-                일자별 상세 분석 데이터
-            </div>
-            <p style="font-size:13px; color:{C_TEXT_SECONDARY}; margin-bottom:12px;">
-                광고 데이터와 판매 데이터를 일자별로 통합한 상세 테이블입니다.
-            </p>
-            <div class="daily-table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th class="text-center">날짜</th>
-                            <th class="text-right">광고비</th>
-                            <th class="text-right">광고매출</th>
-                            <th class="text-right">ROAS</th>
-                            <th class="text-right">방문자</th>
-                            <th class="text-right">조회</th>
-                            <th class="text-right">장바구니</th>
-                            <th class="text-right">주문</th>
-                            <th class="text-right">전환율</th>
-                            <th class="text-right">매출</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {daily_detail_rows}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- ===== 7. 제품별 분석 ===== -->
+        <!-- ===== 제품별 분석 ===== -->
         <div class="section" id="products">
             <div class="section-title">
                 <span class="icon icon-purple">&#x1f4e6;</span>
@@ -1659,7 +2240,7 @@ def generate_html_report(data: dict) -> str:
             <div class="sub-heading">아이템위너 분석</div>
             <div class="two-col">
                 <div>
-                    <div class="kpi-grid" style="grid-template-columns: 1fr 1fr;">
+                    <div class="kpi-grid kpi-grid-2">
                         <div class="kpi-card {"good" if avg_iw >= 70 else "warning" if avg_iw >= 40 else "danger"}">
                             <div class="label">평균 아이템위너 비율</div>
                             <div class="value">{avg_iw:.1f}%</div>
@@ -1730,18 +2311,54 @@ def generate_html_report(data: dict) -> str:
             '''}
         </div>
 
+        <!-- ===== 제품 트렌드 분석 ===== -->
+        {"" if not trend else f'''
+        <div class="section" id="product-trend">
+            <div class="section-title">
+                <span class="icon icon-orange">&#x1f4ca;</span>
+                제품 트렌드 분석
+            </div>
+
+            <div class="two-col">
+                <div>
+                    <div class="sub-heading">판매량 상위 5개 제품</div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>상품명</th><th class="text-right">판매량</th><th class="text-right">매출</th><th class="text-right">전환율</th></tr></thead>
+                            <tbody>{top5_rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+                <div>
+                    <div class="sub-heading">판매량 하위 5개 제품</div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>상품명</th><th class="text-right">판매량</th><th class="text-right">매출</th><th class="text-right">전환율</th></tr></thead>
+                            <tbody>{bottom5_rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {trend_rising_html}
+            {trend_falling_html}
+            {trend_inc_html}
+            {trend_dec_html}
+        </div>
+        '''}
+
         <!-- ===== 8. 주간별 / 요일별 분석 ===== -->
         <div class="section" id="weekly">
             <div class="section-title">
                 <span class="icon icon-blue">&#x1f4c8;</span>
-                주간별 / 요일별 성과 분석
+                주간별 {"/ 요일별 " if ad_used else ""}성과 분석
             </div>
 
             <div class="sub-heading">주간별 성과 요약</div>
             <div class="table-wrapper">
                 <table>
                     <thead>
-                        <tr>
+                        {"" if not ad_used else '''<tr>
                             <th class="text-center">주차</th>
                             <th class="text-right">광고비</th>
                             <th class="text-right">광고매출</th>
@@ -1749,7 +2366,13 @@ def generate_html_report(data: dict) -> str:
                             <th class="text-right">매출</th>
                             <th class="text-right">주문</th>
                             <th class="text-right">전환율</th>
-                        </tr>
+                        </tr>'''}
+                        {"" if ad_used else '''<tr>
+                            <th class="text-center">주차</th>
+                            <th class="text-right">매출</th>
+                            <th class="text-right">주문</th>
+                            <th class="text-right">전환율</th>
+                        </tr>'''}
                     </thead>
                     <tbody>
                         {weekly_rows}
@@ -1757,87 +2380,49 @@ def generate_html_report(data: dict) -> str:
                 </table>
             </div>
 
-            <div class="chart-container" style="margin-top:24px;">
+            {"" if not ad_used else f'''<div class="chart-container" style="margin-top:24px;">
                 {weekday_chart}
-            </div>
+            </div>'''}
         </div>
 
-        <!-- ===== 9. 광고-판매 교차 분석 ===== -->
-        <div class="section" id="cross">
+        {cross_section_html}
+
+        <!-- ===== 일자별 상세 분석 (참고 데이터) ===== -->
+        <div class="section" id="daily">
             <div class="section-title">
-                <span class="icon icon-orange">&#x1f50d;</span>
-                광고-판매 교차 분석
+                <span class="icon icon-blue">&#x1f4c5;</span>
+                일자별 상세 분석 데이터
             </div>
-
-            <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
-                <div class="kpi-card">
-                    <div class="label">광고 매출</div>
-                    <div class="value">{fmt_money(cross["광고매출합계"])}</div>
-                    <div class="sub">광고를 통한 매출</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="label">셀러인사이트 매출</div>
-                    <div class="value">{fmt_money(cross["인사이트매출합계"])}</div>
-                    <div class="sub">전체 채널 매출</div>
-                </div>
-                <div class="kpi-card highlight">
-                    <div class="label">순이익 추정 (매출-광고비)</div>
-                    <div class="value">{fmt_money(cross["순이익추정"])}</div>
-                    <div class="sub">광고비 대비 매출 비율 {cross["광고비대비매출비율"]}%</div>
-                </div>
-            </div>
-
-            {f'<div class="chart-container">{ad_vs_sales_chart}</div>' if ad_vs_sales_chart else ''}
-
-            <div class="sub-heading">광고비와 성과 지표 간 상관관계</div>
-            <div class="corr-grid">
-                <div class="corr-card">
-                    <div class="corr-label">광고비 &harr; 방문자</div>
-                    <div class="corr-value" style="color:{corr_color(cross["광고비_방문자_상관"])}">{cross["광고비_방문자_상관"]}</div>
-                    <div class="corr-desc">{interpret_corr(cross["광고비_방문자_상관"])}</div>
-                </div>
-                <div class="corr-card">
-                    <div class="corr-label">광고비 &harr; 주문</div>
-                    <div class="corr-value" style="color:{corr_color(cross["광고비_주문_상관"])}">{cross["광고비_주문_상관"]}</div>
-                    <div class="corr-desc">{interpret_corr(cross["광고비_주문_상관"])}</div>
-                </div>
-                <div class="corr-card">
-                    <div class="corr-label">광고비 &harr; 매출</div>
-                    <div class="corr-value" style="color:{corr_color(cross["광고비_매출_상관"])}">{cross["광고비_매출_상관"]}</div>
-                    <div class="corr-desc">{interpret_corr(cross["광고비_매출_상관"])}</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ===== 10. 개선사항 ===== -->
-        <div class="section" id="improve">
-            <div class="section-title">
-                <span class="icon icon-orange">&#x1f4a1;</span>
-                {data["다음월"]} 개선사항
-            </div>
-            <div class="improvements-grid">
-                {improvement_cards}
-            </div>
-        </div>
-
-        <!-- ===== 11. 운영 플랜 ===== -->
-        <div class="section" id="plan">
-            <div class="section-title">
-                <span class="icon icon-green">&#x1f680;</span>
-                {data["다음월"]} 운영 플랜
-            </div>
-            <div class="table-wrapper">
+            <p style="font-size:13px; color:{C_TEXT_SECONDARY}; margin-bottom:12px;">
+                {"광고 데이터와 판매 데이터를 일자별로 통합한 상세 테이블입니다." if ad_used else "판매 데이터를 일자별로 정리한 상세 테이블입니다."}
+            </p>
+            <div class="daily-table-wrap">
                 <table>
                     <thead>
-                        <tr>
-                            <th>영역</th>
-                            <th>목표</th>
-                            <th>세부 계획</th>
-                            <th>KPI</th>
-                        </tr>
+                        {"" if not ad_used else '''<tr>
+                            <th class="text-center">날짜</th>
+                            <th class="text-right">광고비</th>
+                            <th class="text-right">광고매출</th>
+                            <th class="text-right">ROAS</th>
+                            <th class="text-right">방문자</th>
+                            <th class="text-right">조회</th>
+                            <th class="text-right">장바구니</th>
+                            <th class="text-right">주문</th>
+                            <th class="text-right">전환율</th>
+                            <th class="text-right">매출</th>
+                        </tr>'''}
+                        {"" if ad_used else '''<tr>
+                            <th class="text-center">날짜</th>
+                            <th class="text-right">방문자</th>
+                            <th class="text-right">조회</th>
+                            <th class="text-right">장바구니</th>
+                            <th class="text-right">주문</th>
+                            <th class="text-right">전환율</th>
+                            <th class="text-right">매출</th>
+                        </tr>'''}
                     </thead>
                     <tbody>
-                        {plan_rows}
+                        {daily_detail_rows}
                     </tbody>
                 </table>
             </div>
@@ -1845,7 +2430,7 @@ def generate_html_report(data: dict) -> str:
 
         <!-- ===== Footer ===== -->
         <div class="report-footer">
-            <p style="margin-bottom:4px;">이 리포트는 <strong>쿠팡 종합 리포트 에이전트</strong>에 의해 자동 생성되었습니다.</p>
+            <p style="margin-bottom:4px;">이 리포트는 <strong>쿠팡 리포트 에이전트</strong>에 의해 자동 생성되었습니다.</p>
             <p>생성일: {__import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M")}</p>
         </div>
     </div>

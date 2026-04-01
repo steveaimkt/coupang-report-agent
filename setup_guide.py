@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-쿠팡 종합 리포트 에이전트 - Notion & Google Sheets 연동 설정 가이드
+쿠팡 리포트 에이전트 - Notion & Google Sheets & Discord 연동 설정 가이드
 
 이 스크립트를 실행하면 단계별로 API 연동 설정을 안내합니다.
     python3 setup_guide.py
@@ -157,6 +157,42 @@ def setup_google_sheets(config: dict):
     save_config(config)
 
 
+def setup_discord(config: dict):
+    print()
+    print("=" * 60)
+    print("  Discord 봇 연동 설정")
+    print("=" * 60)
+    print()
+    print("  [설정 순서]")
+    print("  1. https://discord.com/developers/applications 에서 새 애플리케이션 생성")
+    print("  2. 'Bot' 탭에서 봇 생성 후 토큰 복사 (Reset Token)")
+    print("  3. 'OAuth2 → URL Generator'에서:")
+    print("     → 스코프: bot, applications.commands 선택")
+    print("     → 봇 권한: Send Messages, Attach Files, Embed Links 선택")
+    print("  4. 생성된 URL로 봇을 서버에 초대")
+    print()
+
+    open_browser = input("  Discord Developer Portal을 열까요? (y/n): ").strip().lower()
+    if open_browser == "y":
+        webbrowser.open("https://discord.com/developers/applications")
+
+    print()
+    bot_token = input("  Discord Bot Token: ").strip()
+    if not bot_token:
+        print("  토큰이 입력되지 않았습니다. 건너뜁니다.")
+        return
+
+    config.setdefault("discord", {})
+    config["discord"]["bot_token"] = bot_token
+    config["discord"]["enabled"] = True
+
+    print()
+    print("  설정 완료! 봇을 실행하려면:")
+    print("    python discord_bot.py")
+
+    save_config(config)
+
+
 def show_status(config: dict):
     print()
     print("=" * 60)
@@ -166,9 +202,11 @@ def show_status(config: dict):
 
     notion = config.get("notion", {})
     sheets = config.get("google_sheets", {})
+    discord_cfg = config.get("discord", {})
 
     notion_status = "연결됨" if notion.get("enabled") and notion.get("api_key") else "미설정"
     sheets_status = "연결됨" if sheets.get("enabled") and sheets.get("credentials_file") else "미설정"
+    discord_status = "연결됨" if discord_cfg.get("enabled") and discord_cfg.get("bot_token") else "미설정"
 
     print(f"  Notion:        [{notion_status}]")
     if notion.get("api_key"):
@@ -180,13 +218,18 @@ def show_status(config: dict):
         print(f"    인증 파일:   {sheets['credentials_file']}")
         print(f"    시트 이름:   {sheets.get('spreadsheet_name', 'N/A')}")
 
+    print(f"  Discord:       [{discord_status}]")
+    if discord_cfg.get("bot_token"):
+        token = discord_cfg["bot_token"]
+        print(f"    Bot Token:   {token[:8]}...{token[-4:]}")
+
     print()
 
 
 def main():
     print()
     print("=" * 60)
-    print("  쿠팡 종합 리포트 에이전트 - 연동 설정 가이드")
+    print("  쿠팡 리포트 에이전트 - 연동 설정 가이드")
     print("=" * 60)
 
     config = load_config()
@@ -196,7 +239,8 @@ def main():
         print("  [메뉴]")
         print("  1. Notion 연동 설정")
         print("  2. Google Sheets 연동 설정")
-        print("  3. 현재 상태 확인")
+        print("  3. Discord 봇 연동 설정")
+        print("  4. 현재 상태 확인")
         print("  q. 종료")
         print()
 
@@ -207,6 +251,8 @@ def main():
         elif choice == "2":
             setup_google_sheets(config)
         elif choice == "3":
+            setup_discord(config)
+        elif choice == "4":
             show_status(config)
         elif choice == "q":
             print("  설정을 종료합니다.")

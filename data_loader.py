@@ -3,14 +3,19 @@
 매월 로우 데이터를 읽어 분석 결과를 딕셔너리로 반환합니다.
 """
 
+import calendar
 import pandas as pd
 import numpy as np
 from pathlib import Path
 
 
 def load_ad_report(file_path: str) -> pd.DataFrame:
-    """광고 리포트 CSV 로딩 (chart.csv)"""
-    df = pd.read_csv(file_path, encoding="utf-8-sig")
+    """광고 리포트 로딩 (CSV 또는 XLSX — 3컬럼 간단 형식)"""
+    ext = Path(file_path).suffix.lower()
+    if ext in (".xlsx", ".xls"):
+        df = pd.read_excel(file_path, engine="openpyxl")
+    else:
+        df = pd.read_csv(file_path, encoding="utf-8-sig")
     df.columns = ["날짜", "광고비", "광고매출"]
     df["날짜"] = pd.to_datetime(df["날짜"])
     df["광고비"] = pd.to_numeric(df["광고비"], errors="coerce").fillna(0).astype(int)
@@ -22,6 +27,54 @@ def load_ad_report(file_path: str) -> pd.DataFrame:
     df["요일"] = df["날짜"].dt.day_name()
     df["주차"] = df["날짜"].dt.isocalendar().week.astype(int)
     return df
+
+
+def load_ad_creative_report(creative_path: str, keyword_path: str = None) -> pd.DataFrame:
+    """광고 리포트 합산 로딩 (nca_daily_creative + pa_daily_keyword → 날짜별 합계)
+
+    두 파일의 광고비/매출을 날짜별로 합산하여 하나의 광고 DataFrame을 반환합니다.
+    - nca_daily_creative: 컬럼 '집행 광고비', '첫구매를 통한 광고 전환 매출'
+    - pa_daily_keyword: 컬럼 '광고비', '총 전환매출액(14일)'
+    """
+    parts = []
+
+    # 1) 크리에이티브 리포트
+    cr = pd.read_excel(creative_path, engine="openpyxl")
+    cr["집행 광고비"] = pd.to_numeric(cr["집행 광고비"], errors="coerce").fillna(0).astype(int)
+    cr["첫구매를 통한 광고 전환 매출"] = pd.to_numeric(cr["첫구매를 통한 광고 전환 매출"], errors="coerce").fillna(0).astype(int)
+    cr_daily = cr.groupby("날짜").agg(
+        광고비=("집행 광고비", "sum"),
+        광고매출=("첫구매를 통한 광고 전환 매출", "sum"),
+    ).reset_index()
+    cr_daily["날짜"] = pd.to_datetime(cr_daily["날짜"], format="%Y%m%d")
+    parts.append(cr_daily)
+
+    # 2) 키워드 리포트 (있으면 합산)
+    if keyword_path:
+        kw = pd.read_excel(keyword_path, engine="openpyxl")
+        kw["광고비"] = pd.to_numeric(kw["광고비"], errors="coerce").fillna(0).astype(int)
+        kw["총 전환매출액(14일)"] = pd.to_numeric(kw["총 전환매출액(14일)"], errors="coerce").fillna(0).astype(int)
+        kw_daily = kw.groupby("날짜").agg(
+            광고비=("광고비", "sum"),
+            광고매출=("총 전환매출액(14일)", "sum"),
+        ).reset_index()
+        kw_daily["날짜"] = pd.to_datetime(kw_daily["날짜"], format="%Y%m%d")
+        parts.append(kw_daily)
+
+    # 합산
+    merged = pd.concat(parts, ignore_index=True)
+    daily = merged.groupby("날짜").agg(
+        광고비=("광고비", "sum"),
+        광고매출=("광고매출", "sum"),
+    ).reset_index().sort_values("날짜").reset_index(drop=True)
+
+    daily["ROAS"] = daily.apply(
+        lambda r: round(r["광고매출"] / r["광고비"] * 100, 1) if r["광고비"] > 0 else 0,
+        axis=1,
+    )
+    daily["요일"] = daily["날짜"].dt.day_name()
+    daily["주차"] = daily["날짜"].dt.isocalendar().week.astype(int)
+    return daily
 
 
 def load_daily_sales(file_path: str) -> pd.DataFrame:
@@ -88,6 +141,103 @@ def load_product_sales(file_path: str) -> pd.DataFrame:
         df["아이템위너비율"] = pd.to_numeric(df["아이템위너 비율(%)"], errors="coerce").fillna(0)
 
     return df
+
+
+def analyze_product_trends(kw_df: pd.DataFrame, products: dict) -> dict:
+    """키워드 데이터의 날짜별 상품 매출로 제품 트렌드 분석
+
+    - 최근 7일 매출 급등/급락 제품
+    - 판매량 상위/하위 5개
+    - 판매 추세 변화 제품 (30% 이상 증감)
+    """
+    result = {}
+
+    # --- 판매량 상위/하위 (제품별 데이터 기반, 항상 가능) ---
+    all_products = [p for p in products.get("상품별요약", []) if p["매출"] > 0]
+    result["판매량상위5"] = sorted(all_products, key=lambda p: p["판매량"], reverse=True)[:5]
+    result["판매량하위5"] = sorted(all_products, key=lambda p: p["판매량"])[:5]
+
+    # --- 키워드 데이터 없으면 트렌드 분석 불가 ---
+    if kw_df is None or kw_df.empty or "날짜" not in kw_df.columns:
+        result["매출급등"] = []
+        result["매출급락"] = []
+        result["판매증가추세"] = []
+        result["판매감소추세"] = []
+        return result
+
+    # 날짜별 상품별 매출/주문 집계
+    kw = kw_df.copy()
+    kw["총 전환매출액(14일)"] = pd.to_numeric(kw["총 전환매출액(14일)"], errors="coerce").fillna(0)
+    kw["총 주문수(14일)"] = pd.to_numeric(kw["총 주문수(14일)"], errors="coerce").fillna(0)
+
+    daily_product = kw.groupby(["날짜", "광고집행 상품명"]).agg(
+        매출=("총 전환매출액(14일)", "sum"),
+        주문=("총 주문수(14일)", "sum"),
+    ).reset_index()
+
+    # 상품명 정리 (옵션 정보 제거: 콤마 이전 부분)
+    daily_product["상품명"] = daily_product["광고집행 상품명"].str.split(",").str[0].str.strip()
+    daily_product = daily_product.groupby(["날짜", "상품명"]).agg(매출=("매출", "sum"), 주문=("주문", "sum")).reset_index()
+
+    dates_sorted = sorted(daily_product["날짜"].unique())
+    total_days = len(dates_sorted)
+
+    if total_days < 7:
+        result["매출급등"] = []
+        result["매출급락"] = []
+        result["판매증가추세"] = []
+        result["판매감소추세"] = []
+        return result
+
+    # 최근 7일 vs 이전 기간
+    recent_7 = dates_sorted[-7:]
+    earlier = dates_sorted[:-7]
+
+    recent_df = daily_product[daily_product["날짜"].isin(recent_7)].groupby("상품명").agg(
+        최근매출=("매출", "sum"), 최근주문=("주문", "sum")).reset_index()
+    earlier_df = daily_product[daily_product["날짜"].isin(earlier)].groupby("상품명").agg(
+        이전매출=("매출", "sum"), 이전주문=("주문", "sum")).reset_index()
+
+    merged = pd.merge(recent_df, earlier_df, on="상품명", how="outer").fillna(0)
+
+    # 이전 기간을 7일 기준으로 정규화
+    earlier_days = len(earlier) if len(earlier) > 0 else 1
+    merged["이전매출_7일환산"] = (merged["이전매출"] / earlier_days * 7).round(0)
+    merged["이전주문_7일환산"] = (merged["이전주문"] / earlier_days * 7).round(0)
+
+    # 변화율 계산
+    merged["매출변화율"] = merged.apply(
+        lambda r: round((r["최근매출"] - r["이전매출_7일환산"]) / r["이전매출_7일환산"] * 100, 1)
+        if r["이전매출_7일환산"] > 0 else (100.0 if r["최근매출"] > 0 else 0), axis=1)
+    merged["주문변화율"] = merged.apply(
+        lambda r: round((r["최근주문"] - r["이전주문_7일환산"]) / r["이전주문_7일환산"] * 100, 1)
+        if r["이전주문_7일환산"] > 0 else (100.0 if r["최근주문"] > 0 else 0), axis=1)
+
+    # 매출 급등 TOP 5 (최근 매출 > 0, 변화율 높은 순)
+    rising = merged[(merged["최근매출"] > 0) & (merged["매출변화율"] > 0)].sort_values("매출변화율", ascending=False)
+    result["매출급등"] = [
+        {"상품명": r["상품명"], "최근7일매출": int(r["최근매출"]), "이전7일매출": int(r["이전매출_7일환산"]), "변화율": r["매출변화율"]}
+        for _, r in rising.head(5).iterrows()
+    ]
+
+    # 매출 급락 TOP 5 (이전 매출 > 0, 변화율 낮은 순)
+    falling = merged[(merged["이전매출_7일환산"] > 0) & (merged["매출변화율"] < 0)].sort_values("매출변화율")
+    result["매출급락"] = [
+        {"상품명": r["상품명"], "최근7일매출": int(r["최근매출"]), "이전7일매출": int(r["이전매출_7일환산"]), "변화율": r["매출변화율"]}
+        for _, r in falling.head(5).iterrows()
+    ]
+
+    # 판매 추세 변화 (30% 이상 증감, 알림 대상)
+    result["판매증가추세"] = [
+        {"상품명": r["상품명"], "최근7일주문": int(r["최근주문"]), "이전7일주문": int(r["이전주문_7일환산"]), "변화율": r["주문변화율"]}
+        for _, r in merged[(merged["주문변화율"] >= 30) & (merged["최근주문"] > 0)].sort_values("주문변화율", ascending=False).head(5).iterrows()
+    ]
+    result["판매감소추세"] = [
+        {"상품명": r["상품명"], "최근7일주문": int(r["최근주문"]), "이전7일주문": int(r["이전주문_7일환산"]), "변화율": r["주문변화율"]}
+        for _, r in merged[(merged["주문변화율"] <= -30) & (merged["이전주문_7일환산"] > 0)].sort_values("주문변화율").head(5).iterrows()
+    ]
+
+    return result
 
 
 def load_keyword_report(file_path: str) -> pd.DataFrame:
@@ -197,8 +347,8 @@ def analyze_keyword_data(kw_df: pd.DataFrame) -> dict:
     return result
 
 
-def analyze_data(ad_df: pd.DataFrame, daily_df: pd.DataFrame, product_df: pd.DataFrame,
-                 kw_df: pd.DataFrame = None) -> dict:
+def analyze_data(ad_df: pd.DataFrame = None, daily_df: pd.DataFrame = None, product_df: pd.DataFrame = None,
+                 kw_df: pd.DataFrame = None, target_sales: int = None) -> dict:
     """데이터를 종합 분석하여 리포트용 딕셔너리 반환"""
 
     result = {}
@@ -212,43 +362,57 @@ def analyze_data(ad_df: pd.DataFrame, daily_df: pd.DataFrame, product_df: pd.Dat
 
     # ========== 1. 광고 성과 분석 ==========
     ad = {}
-    ad["총광고비"] = int(ad_df["광고비"].sum())
-    ad["총광고매출"] = int(ad_df["광고매출"].sum())
-    ad["ROAS"] = round(ad["총광고매출"] / ad["총광고비"] * 100, 1) if ad["총광고비"] > 0 else 0
-    ad["일평균광고비"] = int(ad["총광고비"] / len(ad_df))
-    ad["일평균광고매출"] = int(ad["총광고매출"] / len(ad_df))
-    ad["광고비최대일"] = ad_df.loc[ad_df["광고비"].idxmax(), "날짜"].strftime("%m/%d")
-    ad["광고비최대금액"] = int(ad_df["광고비"].max())
-    ad["광고비최소일"] = ad_df.loc[ad_df["광고비"].idxmin(), "날짜"].strftime("%m/%d")
-    ad["광고비최소금액"] = int(ad_df["광고비"].min())
-    ad["ROAS최고일"] = ad_df.loc[ad_df["ROAS"].idxmax(), "날짜"].strftime("%m/%d")
-    ad["ROAS최고값"] = float(ad_df["ROAS"].max())
-    ad["ROAS최저일"] = ad_df.loc[ad_df["ROAS"].idxmin(), "날짜"].strftime("%m/%d")
-    ad["ROAS최저값"] = float(ad_df["ROAS"].min())
-
-    # 주간별 광고 성과
-    weekly_ad = ad_df.groupby("주차").agg(
-        광고비=("광고비", "sum"),
-        광고매출=("광고매출", "sum"),
-    ).reset_index()
-    weekly_ad["ROAS"] = (weekly_ad["광고매출"] / weekly_ad["광고비"] * 100).round(1)
-    ad["주간별"] = weekly_ad.to_dict("records")
-
-    # 요일별 광고 효율
-    weekday_ad = ad_df.groupby("요일").agg(
-        광고비=("광고비", "mean"),
-        광고매출=("광고매출", "mean"),
-    ).reset_index()
     weekday_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    weekday_ad["요일순서"] = weekday_ad["요일"].map({d: i for i, d in enumerate(weekday_order)})
-    weekday_ad = weekday_ad.sort_values("요일순서")
-    weekday_ad["ROAS"] = (weekday_ad["광고매출"] / weekday_ad["광고비"] * 100).round(1)
-    ad["요일별"] = weekday_ad.to_dict("records")
 
-    # 일별 데이터 (차트용)
-    ad["일별"] = ad_df[["날짜", "광고비", "광고매출", "ROAS"]].copy()
-    ad["일별"]["날짜str"] = ad["일별"]["날짜"].dt.strftime("%m/%d")
-    ad["일별"] = ad["일별"].to_dict("records")
+    if ad_df is not None and not ad_df.empty:
+        ad["사용"] = True
+        ad["총광고비"] = int(ad_df["광고비"].sum())
+        ad["총광고매출"] = int(ad_df["광고매출"].sum())
+        # ROAS는 판매 분석 후 전체매출/광고비 기준으로 재계산 (아래에서 설정)
+        ad["ROAS"] = 0
+        ad["일평균광고비"] = int(ad["총광고비"] / len(ad_df))
+        ad["일평균광고매출"] = int(ad["총광고매출"] / len(ad_df))
+        ad["광고비최대일"] = ad_df.loc[ad_df["광고비"].idxmax(), "날짜"].strftime("%m/%d")
+        ad["광고비최대금액"] = int(ad_df["광고비"].max())
+        ad["광고비최소일"] = ad_df.loc[ad_df["광고비"].idxmin(), "날짜"].strftime("%m/%d")
+        ad["광고비최소금액"] = int(ad_df["광고비"].min())
+        ad["ROAS최고일"] = ad_df.loc[ad_df["ROAS"].idxmax(), "날짜"].strftime("%m/%d")
+        ad["ROAS최고값"] = float(ad_df["ROAS"].max())
+        ad["ROAS최저일"] = ad_df.loc[ad_df["ROAS"].idxmin(), "날짜"].strftime("%m/%d")
+        ad["ROAS최저값"] = float(ad_df["ROAS"].min())
+
+        # 주간별 광고 성과
+        weekly_ad = ad_df.groupby("주차").agg(
+            광고비=("광고비", "sum"),
+            광고매출=("광고매출", "sum"),
+        ).reset_index()
+        weekly_ad["ROAS"] = (weekly_ad["광고매출"] / weekly_ad["광고비"] * 100).round(1)
+        ad["주간별"] = weekly_ad.to_dict("records")
+
+        # 요일별 광고 효율
+        weekday_ad = ad_df.groupby("요일").agg(
+            광고비=("광고비", "mean"),
+            광고매출=("광고매출", "mean"),
+        ).reset_index()
+        weekday_ad["요일순서"] = weekday_ad["요일"].map({d: i for i, d in enumerate(weekday_order)})
+        weekday_ad = weekday_ad.sort_values("요일순서")
+        weekday_ad["ROAS"] = (weekday_ad["광고매출"] / weekday_ad["광고비"] * 100).round(1)
+        ad["요일별"] = weekday_ad.to_dict("records")
+
+        # 일별 데이터 (차트용)
+        ad["일별"] = ad_df[["날짜", "광고비", "광고매출", "ROAS"]].copy()
+        ad["일별"]["날짜str"] = ad["일별"]["날짜"].dt.strftime("%m/%d")
+        ad["일별"] = ad["일별"].to_dict("records")
+    else:
+        ad["사용"] = False
+        ad["총광고비"] = 0
+        ad["총광고매출"] = 0
+        ad["ROAS"] = 0
+        ad["일평균광고비"] = 0
+        ad["일평균광고매출"] = 0
+        ad["주간별"] = []
+        ad["요일별"] = []
+        ad["일별"] = []
 
     result["광고"] = ad
 
@@ -307,6 +471,94 @@ def analyze_data(ad_df: pd.DataFrame, daily_df: pd.DataFrame, product_df: pd.Dat
     sales["일별"] = daily_chart.to_dict("records")
 
     result["판매"] = sales
+
+    # ========== ROAS 재계산 (전체 매출 / 총 광고비) ==========
+    if ad["사용"] and ad["총광고비"] > 0:
+        ad["ROAS"] = round(sales["총매출"] / ad["총광고비"] * 100, 1)
+
+    # ========== 월간 예상치 (일평균 × 해당월 일수) ==========
+    first_date = daily_df["날짜"].iloc[0]
+    days_in_month = calendar.monthrange(first_date.year, first_date.month)[1]
+    data_days = len(daily_df)
+
+    forecast = {}
+    forecast["해당월일수"] = days_in_month
+    forecast["데이터일수"] = data_days
+    forecast["잔여일수"] = max(0, days_in_month - data_days)
+
+    # 예상 매출 = 가중 일평균 × 해당월 일수
+    # 최근 7일 가중치 적용 (데이터 7일 이상일 때): 전체평균 50% + 최근7일평균 50%
+    if data_days >= 7:
+        recent_7 = daily_df.sort_values("날짜").tail(7)
+        recent_avg_sales = int(recent_7["매출"].mean())
+        recent_avg_orders = int(recent_7["주문"].mean())
+        recent_avg_visitors = int(recent_7["방문자"].mean())
+        weighted_avg_sales = int(sales["일평균매출"] * 0.5 + recent_avg_sales * 0.5)
+        weighted_avg_orders = int(sales["일평균주문"] * 0.5 + recent_avg_orders * 0.5)
+        weighted_avg_visitors = int(sales["일평균방문자"] * 0.5 + recent_avg_visitors * 0.5)
+    else:
+        weighted_avg_sales = sales["일평균매출"]
+        weighted_avg_orders = sales["일평균주문"]
+        weighted_avg_visitors = sales["일평균방문자"]
+
+    remaining_days = max(0, days_in_month - data_days)
+    forecast["예상매출"] = int(sales["총매출"] + weighted_avg_sales * remaining_days)
+    forecast["예상주문"] = int(sales["총주문"] + weighted_avg_orders * remaining_days)
+    forecast["예상방문자"] = int(sales["총방문자"] + weighted_avg_visitors * remaining_days)
+
+    # 예상 광고비/광고매출 (광고 데이터 있을 때만)
+    if ad["사용"]:
+        forecast["예상광고비"] = int(ad["총광고비"] + ad["일평균광고비"] * remaining_days)
+        forecast["예상광고매출"] = int(ad["총광고매출"] + ad["일평균광고매출"] * remaining_days)
+        # 예상 ROAS = 예상 전체 매출 / 예상 광고비
+        forecast["예상ROAS"] = round(forecast["예상매출"] / forecast["예상광고비"] * 100, 1) if forecast["예상광고비"] > 0 else 0
+    else:
+        forecast["예상광고비"] = 0
+        forecast["예상광고매출"] = 0
+        forecast["예상ROAS"] = 0
+
+    result["예상"] = forecast
+
+    # ========== 목표 매출 달성 분석 ==========
+    if target_sales and target_sales > 0:
+        tgt = {}
+        tgt["목표매출"] = target_sales
+        tgt["현재매출"] = sales["총매출"]
+        tgt["달성률"] = round(sales["총매출"] / target_sales * 100, 1)
+        tgt["잔여매출"] = max(0, target_sales - sales["총매출"])
+        tgt["잔여일수"] = max(0, days_in_month - data_days)
+
+        # 최근 3일 분석
+        recent = daily_df.sort_values("날짜").tail(3)
+        tgt["최근3일매출"] = [
+            {"날짜": r["날짜"].strftime("%m/%d"), "매출": int(r["매출"])}
+            for _, r in recent.iterrows()
+        ]
+        tgt["최근3일평균"] = int(recent["매출"].mean())
+
+        # 목표 일매출
+        if tgt["잔여일수"] > 0:
+            tgt["목표일매출"] = int(tgt["잔여매출"] / tgt["잔여일수"])
+            tgt["목표대비최근비율"] = round(tgt["목표일매출"] / tgt["최근3일평균"] * 100, 1) if tgt["최근3일평균"] > 0 else 0
+        else:
+            tgt["목표일매출"] = 0
+            tgt["목표대비최근비율"] = 0
+
+        # 광고 전략 (광고 데이터가 있을 때)
+        if ad["사용"] and ad["총광고비"] > 0:
+            current_daily_ad = ad["일평균광고비"]
+            # 목표 달성을 위한 필요 일매출 증가율
+            growth_needed = tgt["목표일매출"] / sales["일평균매출"] if sales["일평균매출"] > 0 else 0
+            tgt["광고전략"] = {
+                "현재일평균광고비": current_daily_ad,
+                "권장일광고비": int(current_daily_ad * growth_needed),
+                "매출증가필요율": round((growth_needed - 1) * 100, 1),
+                "현재ROAS": ad["ROAS"],
+            }
+
+        result["목표"] = tgt
+    else:
+        result["목표"] = None
 
     # ========== 3. 제품별 분석 ==========
     products = {}
@@ -378,38 +630,43 @@ def analyze_data(ad_df: pd.DataFrame, daily_df: pd.DataFrame, product_df: pd.Dat
 
     # ========== 4. 광고 vs 판매 교차 분석 ==========
     cross = {}
-    # 광고 매출 vs 셀러 인사이트 매출 비교
     cross["광고매출합계"] = ad["총광고매출"]
     cross["인사이트매출합계"] = sales["총매출"]
     cross["광고비대비매출비율"] = round(sales["총매출"] / ad["총광고비"] * 100, 1) if ad["총광고비"] > 0 else 0
     cross["순이익추정"] = sales["총매출"] - ad["총광고비"]
 
-    # 일별 광고비 vs 판매 상관관계
-    merged = pd.merge(
-        ad_df[["날짜", "광고비", "광고매출"]],
-        daily_df[["날짜", "방문자", "주문", "매출"]],
-        on="날짜",
-        how="inner",
-    )
-    if len(merged) > 2:
-        cross["광고비_방문자_상관"] = round(merged["광고비"].corr(merged["방문자"]), 3)
-        cross["광고비_주문_상관"] = round(merged["광고비"].corr(merged["주문"]), 3)
-        cross["광고비_매출_상관"] = round(merged["광고비"].corr(merged["매출"]), 3)
+    if ad_df is not None and not ad_df.empty:
+        # 일별 광고비 vs 판매 상관관계
+        merged = pd.merge(
+            ad_df[["날짜", "광고비", "광고매출"]],
+            daily_df[["날짜", "방문자", "주문", "매출"]],
+            on="날짜",
+            how="inner",
+        )
+        if len(merged) > 2:
+            cross["광고비_방문자_상관"] = round(merged["광고비"].corr(merged["방문자"]), 3)
+            cross["광고비_주문_상관"] = round(merged["광고비"].corr(merged["주문"]), 3)
+            cross["광고비_매출_상관"] = round(merged["광고비"].corr(merged["매출"]), 3)
+        else:
+            cross["광고비_방문자_상관"] = 0
+            cross["광고비_주문_상관"] = 0
+            cross["광고비_매출_상관"] = 0
+
+        # 일별 통합 데이터 (광고 + 판매 병합)
+        merged_daily = pd.merge(
+            ad_df[["날짜", "광고비", "광고매출", "ROAS"]],
+            daily_df[["날짜", "방문자", "조회", "장바구니", "주문", "구매전환율", "판매량", "매출"]],
+            on="날짜",
+            how="outer",
+        ).fillna(0).sort_values("날짜")
+        merged_daily["날짜str"] = merged_daily["날짜"].dt.strftime("%m/%d")
+        merged_daily["요일"] = merged_daily["날짜"].dt.day_name()
+        cross["일별통합"] = merged_daily.to_dict("records")
     else:
         cross["광고비_방문자_상관"] = 0
         cross["광고비_주문_상관"] = 0
         cross["광고비_매출_상관"] = 0
-
-    # 일별 통합 데이터 (광고 + 판매 병합)
-    merged_daily = pd.merge(
-        ad_df[["날짜", "광고비", "광고매출", "ROAS"]],
-        daily_df[["날짜", "방문자", "조회", "장바구니", "주문", "구매전환율", "판매량", "매출"]],
-        on="날짜",
-        how="outer",
-    ).fillna(0).sort_values("날짜")
-    merged_daily["날짜str"] = merged_daily["날짜"].dt.strftime("%m/%d")
-    merged_daily["요일"] = merged_daily["날짜"].dt.day_name()
-    cross["일별통합"] = merged_daily.to_dict("records")
+        cross["일별통합"] = []
 
     result["교차분석"] = cross
 
@@ -419,7 +676,81 @@ def analyze_data(ad_df: pd.DataFrame, daily_df: pd.DataFrame, product_df: pd.Dat
     else:
         result["키워드"] = None
 
-    # ========== 6. 개선사항 & 운영플랜 자동 생성 ==========
+    # ========== 제품 트렌드 분석 (키워드 데이터 기반 날짜별 상품 매출) ==========
+    result["제품트렌드"] = analyze_product_trends(kw_df, products)
+
+    # ========== 6. 광고 운영 분석 & 전략 (키워드 데이터 기반) ==========
+    ad_ops = {}
+    kw_result = result.get("키워드")
+    if kw_result and kw_result.get("총광고비", 0) > 0:
+        ad_ops["사용"] = True
+        ad_ops["총광고비"] = kw_result["총광고비"]
+        ad_ops["광고전환매출"] = kw_result["총매출"]
+        ad_ops["전체매출"] = sales["총매출"]
+        ad_ops["ROAS_광고전환"] = kw_result["전체ROAS"]
+        ad_ops["ROAS_전체매출"] = round(sales["총매출"] / kw_result["총광고비"] * 100, 1) if kw_result["총광고비"] > 0 else 0
+        ad_ops["노출수"] = kw_result["총노출수"]
+        ad_ops["클릭수"] = kw_result["총클릭수"]
+        ad_ops["CTR"] = kw_result["평균CTR"]
+        ad_ops["CPC"] = kw_result["평균CPC"]
+        ad_ops["총주문수"] = kw_result.get("총주문수", 0)
+        ad_ops["CVR"] = round(ad_ops["총주문수"] / ad_ops["클릭수"] * 100, 2) if ad_ops["클릭수"] > 0 else 0
+
+        days = result["일수"]
+        ad_ops["일평균광고비"] = int(ad_ops["총광고비"] / days) if days > 0 else 0
+        ad_ops["일평균매출"] = sales["일평균매출"]
+
+        # ---- 다음월 목표 설정 (룰 기반) ----
+        target = {}
+        current_roas = ad_ops["ROAS_전체매출"]
+        if current_roas >= 200:
+            target["월광고비"] = int(ad_ops["총광고비"] * 2.5)
+            target["월광고비범위"] = f'{fmt_money_simple(int(ad_ops["총광고비"] * 2))}~{fmt_money_simple(int(ad_ops["총광고비"] * 2.5))}'
+        else:
+            target["월광고비"] = ad_ops["총광고비"]
+            target["월광고비범위"] = fmt_money_simple(ad_ops["총광고비"])
+        target["목표ROAS"] = max(300, int(current_roas + 50))
+        target["월매출"] = int(target["월광고비"] * target["목표ROAS"] / 100)
+        target["월매출범위"] = f'{fmt_money_simple(int(target["월매출"] * 0.85))}~{fmt_money_simple(target["월매출"])}'
+        ad_ops["목표"] = target
+
+        # ---- 운영 인사이트 ----
+        op_insights = []
+        efficiency = round(ad_ops["전체매출"] / ad_ops["총광고비"], 1) if ad_ops["총광고비"] > 0 else 0
+        op_insights.append(f'광고비 {fmt_money_simple(ad_ops["총광고비"])}으로 전체 매출 {fmt_money_simple(ad_ops["전체매출"])}을 발생시킨 상태')
+        if efficiency >= 2:
+            op_insights.append(f"광고비 1원당 전체 매출 {efficiency}원을 만드는 구조로, 이미 수익 구간에 진입")
+        elif efficiency >= 1:
+            op_insights.append(f"광고비 1원당 전체 매출 {efficiency}원으로, 손익분기점 근처")
+        else:
+            op_insights.append(f"광고비 1원당 전체 매출 {efficiency}원으로, 적자 구조 — 즉시 개선 필요")
+        if ad_ops["CVR"] >= 2:
+            op_insights.append(f'전환율이 {ad_ops["CVR"]}%로 안정적이며, 상품 경쟁력은 검증된 상태')
+        elif ad_ops["CVR"] >= 1:
+            op_insights.append(f'전환율이 {ad_ops["CVR"]}%로 보통 수준, 상세페이지 최적화로 개선 여지 있음')
+        else:
+            op_insights.append(f'전환율이 {ad_ops["CVR"]}%로 낮은 수준, 상품/상세페이지 전반적 점검 필요')
+        ad_ops["인사이트"] = op_insights
+
+        # ---- 목표 달성 운영 방향 ----
+        directions = []
+        directions.append("전체 캠페인을 고르게 키우는 방식은 비효율")
+        directions.append("이미 성과가 검증된 캠페인과 상품에 예산을 집중")
+        directions.append("장기간 성과가 없는 캠페인은 과감히 정리")
+        ad_ops["운영방향"] = directions
+
+        # ---- 실행 체크포인트 ----
+        checkpoints = []
+        checkpoints.append(f'ROAS {target["목표ROAS"]}% 이상 캠페인 예산 우선 증액')
+        checkpoints.append("장기간 저효율 또는 학습 정체 캠페인 정리")
+        checkpoints.append("캠페인 수 축소로 머신러닝 학습 집중")
+        checkpoints.append("주 1회 ROAS 기준 예산 재배분 점검")
+        ad_ops["체크포인트"] = checkpoints
+    else:
+        ad_ops["사용"] = False
+    result["광고운영"] = ad_ops
+
+    # ========== 7. 개선사항 & 운영플랜 자동 생성 ==========
     result["개선사항"] = generate_improvements(result)
     result["운영플랜"] = generate_operation_plan(result)
 
@@ -452,28 +783,29 @@ def generate_key_insights(data: dict) -> list:
             insights.append({
                 "유형": "warning",
                 "제목": "매출 편중 위험",
-                "내용": f'전체 매출의 {top_ratio}%가 "{top["상품명"][:20]}..." 단일 상품에 집중되어 있습니다. 해당 제품의 판매 이슈 발생 시 전체 매출에 큰 타격이 예상됩니다.',
+                "내용": f'전체 매출의 {top_ratio}%가 "{top["상품명"]}" 단일 상품에 집중되어 있습니다. 해당 제품의 판매 이슈 발생 시 전체 매출에 큰 타격이 예상됩니다.',
             })
         elif top_ratio > 50:
             insights.append({
                 "유형": "info",
                 "제목": "주력 상품 매출 비중",
-                "내용": f'"{top["상품명"][:20]}..."이 전체 매출의 {top_ratio}%를 차지합니다. 주력 상품 유지 + 신규 상품 육성 전략이 필요합니다.',
+                "내용": f'"{top["상품명"]}"이 전체 매출의 {top_ratio}%를 차지합니다. 주력 상품 유지 + 신규 상품 육성 전략이 필요합니다.',
             })
 
-    # 2. 광고 효율 인사이트
-    if ad["ROAS"] >= 300:
-        insights.append({
-            "유형": "positive",
-            "제목": f'광고 ROAS {ad["ROAS"]}% 달성',
-            "내용": f'광고비 {fmt_money_simple(ad["총광고비"])} 투자 대비 광고매출 {fmt_money_simple(ad["총광고매출"])}을 기록했습니다. 현재 광고 효율이 양호하며, 예산 증액 시 추가 매출 확보가 기대됩니다.',
-        })
-    elif ad["ROAS"] < 200:
-        insights.append({
-            "유형": "danger",
-            "제목": f'광고 ROAS {ad["ROAS"]}%로 적자 위험',
-            "내용": f'광고비 {fmt_money_simple(ad["총광고비"])} 대비 광고매출이 {fmt_money_simple(ad["총광고매출"])}에 그쳤습니다. 수익성 확보를 위해 저효율 캠페인 즉시 점검이 필요합니다.',
-        })
+    # 2. 광고 효율 인사이트 (광고 데이터 있을 때만)
+    if ad.get("사용"):
+        if ad["ROAS"] >= 300:
+            insights.append({
+                "유형": "positive",
+                "제목": f'광고 ROAS {ad["ROAS"]}% 달성',
+                "내용": f'광고비 {fmt_money_simple(ad["총광고비"])} 투자 대비 광고매출 {fmt_money_simple(ad["총광고매출"])}을 기록했습니다. 현재 광고 효율이 양호하며, 예산 증액 시 추가 매출 확보가 기대됩니다.',
+            })
+        elif ad["ROAS"] < 200:
+            insights.append({
+                "유형": "danger",
+                "제목": f'광고 ROAS {ad["ROAS"]}%로 적자 위험',
+                "내용": f'광고비 {fmt_money_simple(ad["총광고비"])} 대비 광고매출이 {fmt_money_simple(ad["총광고매출"])}에 그쳤습니다. 수익성 확보를 위해 저효율 캠페인 즉시 점검이 필요합니다.',
+            })
 
     # 3. 전환율 인사이트 - 퍼널 분석
     funnel_drop = round((1 - sales["총주문"] / sales["총방문자"]) * 100, 1) if sales["총방문자"] > 0 else 0
@@ -518,8 +850,8 @@ def generate_key_insights(data: dict) -> list:
                 "내용": f"총 취소 금액 {fmt_money_simple(int(total_cancel_amount))}으로 매출의 {cancel_ratio}%에 해당합니다. 취소 사유 분석 및 상품 품질/설명 개선이 시급합니다.",
             })
 
-    # 6. 광고-매출 연관성 인사이트
-    if cross["광고비_매출_상관"] < 0.2:
+    # 6. 광고-매출 연관성 인사이트 (광고 데이터 있을 때만)
+    if ad.get("사용") and cross["광고비_매출_상관"] < 0.2:
         insights.append({
             "유형": "warning",
             "제목": "광고비 증가가 매출로 연결되지 않음",
@@ -556,14 +888,14 @@ def generate_must_checks(data: dict) -> list:
     if top_products:
         checks.append({
             "항목": "주력 상품 아이템위너 유지 여부",
-            "설명": f'매출 1위 "{top_products[0]["상품명"][:25]}..."의 아이템위너 상태를 확인하세요. 아이템위너 상실 시 매출 급감이 예상됩니다.',
+            "설명": f'매출 1위 "{top_products[0]["상품명"]}"의 아이템위너 상태를 확인하세요. 아이템위너 상실 시 매출 급감이 예상됩니다.',
             "중요도": "필수",
         })
 
     # 2. 마이너스 매출 제품 확인
     negative_products = [p for p in products["상품별요약"] if p["매출"] < 0]
     if negative_products:
-        names = ", ".join([f'"{p["상품명"][:15]}..."' for p in negative_products])
+        names = ", ".join([f'"{p["상품명"]}"' for p in negative_products])
         checks.append({
             "항목": "마이너스 매출(반품 초과) 제품 점검",
             "설명": f"{names} 제품에서 판매보다 반품/취소가 많아 마이너스 매출이 발생했습니다. 상품 품질 및 고객 클레임을 확인하세요.",
@@ -573,28 +905,29 @@ def generate_must_checks(data: dict) -> list:
     # 3. 매출 0원 + 방문자 많은 제품
     zero_revenue_high_traffic = [p for p in products["상품별요약"] if p["매출"] <= 0 and p["방문자"] > 20]
     if zero_revenue_high_traffic:
-        names = ", ".join([f'"{p["상품명"][:15]}..."' for p in zero_revenue_high_traffic[:3]])
+        names = ", ".join([f'"{p["상품명"]}"' for p in zero_revenue_high_traffic[:3]])
         checks.append({
             "항목": f"트래픽 유입 중 미전환 제품 {len(zero_revenue_high_traffic)}건",
             "설명": f"{names} 등의 제품에 방문자가 유입되지만 구매가 발생하지 않습니다. 가격/재고/상세페이지를 확인하세요.",
             "중요도": "높음",
         })
 
-    # 4. 광고비 대비 순이익
-    net_profit = cross["순이익추정"]
-    if net_profit < 0:
-        checks.append({
-            "항목": "광고비 대비 순이익 적자",
-            "설명": f"매출({fmt_money_simple(sales['총매출'])}) - 광고비({fmt_money_simple(ad['총광고비'])}) = {fmt_money_simple(net_profit)}. 광고비 조정이 필요합니다.",
-            "중요도": "긴급",
-        })
-    else:
-        profit_margin = round(net_profit / sales["총매출"] * 100, 1) if sales["총매출"] > 0 else 0
-        checks.append({
-            "항목": f"순이익 마진율 {profit_margin}% 확인",
-            "설명": f"매출 {fmt_money_simple(sales['총매출'])} - 광고비 {fmt_money_simple(ad['총광고비'])} = 순이익 {fmt_money_simple(net_profit)}. 상품 원가/배송비를 고려한 실질 마진을 확인하세요.",
-            "중요도": "높음",
-        })
+    # 4. 광고비 대비 순이익 (광고 데이터 있을 때만)
+    if ad.get("사용"):
+        net_profit = cross["순이익추정"]
+        if net_profit < 0:
+            checks.append({
+                "항목": "광고비 대비 순이익 적자",
+                "설명": f"매출({fmt_money_simple(sales['총매출'])}) - 광고비({fmt_money_simple(ad['총광고비'])}) = {fmt_money_simple(net_profit)}. 광고비 조정이 필요합니다.",
+                "중요도": "긴급",
+            })
+        else:
+            profit_margin = round(net_profit / sales["총매출"] * 100, 1) if sales["총매출"] > 0 else 0
+            checks.append({
+                "항목": f"순이익 마진율 {profit_margin}% 확인",
+                "설명": f"매출 {fmt_money_simple(sales['총매출'])} - 광고비 {fmt_money_simple(ad['총광고비'])} = 순이익 {fmt_money_simple(net_profit)}. 상품 원가/배송비를 고려한 실질 마진을 확인하세요.",
+                "중요도": "높음",
+            })
 
     # 5. 전환율 하락 구간 확인
     daily = sales["일별"]
@@ -638,28 +971,29 @@ def generate_improvements(data: dict) -> list:
     cross = data["교차분석"]
     next_month = data["다음월"]
 
-    # 1. ROAS 분석
-    if ad["ROAS"] < 200:
-        improvements.append({
-            "카테고리": "광고 효율",
-            "현황": f'ROAS {ad["ROAS"]}%로 광고비 대비 매출 효율이 낮음',
-            "개선안": "저효율 키워드 정리 및 고전환 키워드 집중 투자 필요. 광고 소재 A/B 테스트 진행 권장",
-            "우선순위": "높음",
-        })
-    elif ad["ROAS"] < 300:
-        improvements.append({
-            "카테고리": "광고 효율",
-            "현황": f'ROAS {ad["ROAS"]}%로 보통 수준',
-            "개선안": f"목표 ROAS 300% 이상 달성을 위한 키워드 최적화 및 입찰가 조정 필요",
-            "우선순위": "중간",
-        })
-    else:
-        improvements.append({
-            "카테고리": "광고 효율",
-            "현황": f'ROAS {ad["ROAS"]}%로 양호한 수준',
-            "개선안": "현재 캠페인 유지하면서 점진적 예산 확대 검토",
-            "우선순위": "낮음",
-        })
+    # 1. ROAS 분석 (광고 데이터 있을 때만)
+    if ad.get("사용"):
+        if ad["ROAS"] < 200:
+            improvements.append({
+                "카테고리": "광고 효율",
+                "현황": f'ROAS {ad["ROAS"]}%로 광고비 대비 매출 효율이 낮음',
+                "개선안": "저효율 키워드 정리 및 고전환 키워드 집중 투자 필요. 광고 소재 A/B 테스트 진행 권장",
+                "우선순위": "높음",
+            })
+        elif ad["ROAS"] < 300:
+            improvements.append({
+                "카테고리": "광고 효율",
+                "현황": f'ROAS {ad["ROAS"]}%로 보통 수준',
+                "개선안": f"목표 ROAS 300% 이상 달성을 위한 키워드 최적화 및 입찰가 조정 필요",
+                "우선순위": "중간",
+            })
+        else:
+            improvements.append({
+                "카테고리": "광고 효율",
+                "현황": f'ROAS {ad["ROAS"]}%로 양호한 수준',
+                "개선안": "현재 캠페인 유지하면서 점진적 예산 확대 검토",
+                "우선순위": "낮음",
+            })
 
     # 2. 전환율 분석
     if sales["평균전환율"] < 1.5:
@@ -681,7 +1015,7 @@ def generate_improvements(data: dict) -> list:
     top_products = [p for p in products["상품별요약"] if p["매출"] > 0]
     zero_products = [p for p in products["상품별요약"] if p["매출"] <= 0 and p["방문자"] > 10]
     if zero_products:
-        names = ", ".join([p["상품명"][:15] + "..." for p in zero_products[:3]])
+        names = ", ".join([p["상품명"] for p in zero_products[:3]])
         improvements.append({
             "카테고리": "제품 관리",
             "현황": f"방문자는 있으나 매출 0원인 제품 {len(zero_products)}개 존재 ({names})",
@@ -700,24 +1034,25 @@ def generate_improvements(data: dict) -> list:
             "우선순위": "높음",
         })
 
-    # 5. 요일별 효율 차이
-    weekday_ad = ad["요일별"]
-    best_day = max(weekday_ad, key=lambda x: x["ROAS"])
-    worst_day = min(weekday_ad, key=lambda x: x["ROAS"])
-    day_kr = {
-        "Monday": "월", "Tuesday": "화", "Wednesday": "수",
-        "Thursday": "목", "Friday": "금", "Saturday": "토", "Sunday": "일"
-    }
-    if best_day["ROAS"] - worst_day["ROAS"] > 100:
-        improvements.append({
-            "카테고리": "광고 스케줄링",
-            "현황": f'요일별 ROAS 편차 큼 (최고: {day_kr.get(best_day["요일"], best_day["요일"])}요일 {best_day["ROAS"]}%, 최저: {day_kr.get(worst_day["요일"], worst_day["요일"])}요일 {worst_day["ROAS"]}%)',
-            "개선안": f'{day_kr.get(best_day["요일"], best_day["요일"])}요일 광고비 증액, {day_kr.get(worst_day["요일"], worst_day["요일"])}요일 광고비 감액하여 요일별 차등 운영',
-            "우선순위": "중간",
-        })
+    # 5. 요일별 효율 차이 (광고 데이터 있을 때만)
+    if ad.get("사용") and ad["요일별"]:
+        weekday_ad = ad["요일별"]
+        best_day = max(weekday_ad, key=lambda x: x["ROAS"])
+        worst_day = min(weekday_ad, key=lambda x: x["ROAS"])
+        day_kr = {
+            "Monday": "월", "Tuesday": "화", "Wednesday": "수",
+            "Thursday": "목", "Friday": "금", "Saturday": "토", "Sunday": "일"
+        }
+        if best_day["ROAS"] - worst_day["ROAS"] > 100:
+            improvements.append({
+                "카테고리": "광고 스케줄링",
+                "현황": f'요일별 ROAS 편차 큼 (최고: {day_kr.get(best_day["요일"], best_day["요일"])}요일 {best_day["ROAS"]}%, 최저: {day_kr.get(worst_day["요일"], worst_day["요일"])}요일 {worst_day["ROAS"]}%)',
+                "개선안": f'{day_kr.get(best_day["요일"], best_day["요일"])}요일 광고비 증액, {day_kr.get(worst_day["요일"], worst_day["요일"])}요일 광고비 감액하여 요일별 차등 운영',
+                "우선순위": "중간",
+            })
 
-    # 6. 상관관계 기반
-    if cross["광고비_매출_상관"] < 0.3:
+    # 6. 상관관계 기반 (광고 데이터 있을 때만)
+    if ad.get("사용") and cross["광고비_매출_상관"] < 0.3:
         improvements.append({
             "카테고리": "광고-매출 연관성",
             "현황": f'광고비와 매출 간 상관계수 {cross["광고비_매출_상관"]}로 낮음',
@@ -736,35 +1071,36 @@ def generate_operation_plan(data: dict) -> list:
     products = data["제품"]
     next_month = data["다음월"]
 
-    # 1. 광고 예산 플랜
-    if ad["ROAS"] >= 200:
-        budget_direction = "유지 또는 10~20% 증액"
-        budget_detail = f"현재 ROAS {ad['ROAS']}%가 양호하므로 예산을 점진적으로 확대하여 매출 성장 추진"
-    else:
-        budget_direction = "효율화 후 재배분"
-        budget_detail = f"ROAS 개선 후 예산 증액 검토. 비효율 캠페인 중단 및 고효율 캠페인에 예산 집중"
+    # 1. 광고 예산 플랜 (광고 데이터 있을 때만)
+    if ad.get("사용"):
+        if ad["ROAS"] >= 200:
+            budget_direction = "유지 또는 10~20% 증액"
+            budget_detail = f"현재 ROAS {ad['ROAS']}%가 양호하므로 예산을 점진적으로 확대하여 매출 성장 추진"
+        else:
+            budget_direction = "효율화 후 재배분"
+            budget_detail = f"ROAS 개선 후 예산 증액 검토. 비효율 캠페인 중단 및 고효율 캠페인에 예산 집중"
 
-    plans.append({
-        "영역": "광고 예산",
-        "목표": f"{next_month} 광고 예산 {budget_direction}",
-        "세부계획": budget_detail,
-        "KPI": f"ROAS {max(ad['ROAS'] + 30, 200)}% 이상 달성",
-    })
+        plans.append({
+            "영역": "광고 예산",
+            "목표": f"{next_month} 광고 예산 {budget_direction}",
+            "세부계획": budget_detail,
+            "KPI": f"ROAS {max(ad['ROAS'] + 30, 200)}% 이상 달성",
+        })
 
-    # 2. 키워드/타겟팅 플랜
-    plans.append({
-        "영역": "광고 키워드",
-        "목표": "고전환 키워드 발굴 및 최적화",
-        "세부계획": "이번 달 성과 데이터 기반 상위 전환 키워드 분석, 신규 롱테일 키워드 테스트, 경쟁사 키워드 모니터링",
-        "KPI": f"전환율 {sales['평균전환율'] + 0.5}% 이상 달성",
-    })
+        # 2. 키워드/타겟팅 플랜
+        plans.append({
+            "영역": "광고 키워드",
+            "목표": "고전환 키워드 발굴 및 최적화",
+            "세부계획": "이번 달 성과 데이터 기반 상위 전환 키워드 분석, 신규 롱테일 키워드 테스트, 경쟁사 키워드 모니터링",
+            "KPI": f"전환율 {sales['평균전환율'] + 0.5}% 이상 달성",
+        })
 
     # 3. 주력 제품 플랜
     top_product = products["상품별요약"][0] if products["상품별요약"] else None
     if top_product and top_product["매출"] > 0:
         plans.append({
             "영역": "주력 제품 육성",
-            "목표": f'"{top_product["상품명"][:20]}..." 매출 확대',
+            "목표": f'"{top_product["상품명"]}" 매출 확대',
             "세부계획": "리뷰 관리 강화, 상세페이지 최적화, 프로모션/쿠폰 활용, 아이템위너 유지",
             "KPI": f"주력 제품 매출 전월 대비 20% 성장",
         })

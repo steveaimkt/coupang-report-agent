@@ -2,8 +2,14 @@ credentials.json
 token.json
 config.json
 output/
+archive/
 __pycache__/
 *.pyc
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 리포트 자료/
+scheduler.log
+processed_files.json
+.venv/
+강의_*
